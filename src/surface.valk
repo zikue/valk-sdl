@@ -1,0 +1,235 @@
+// Safe SDL3 CPU-side pixel surface wrappers (`Surface` and `SurfaceLock`).
+
+fn pixel_format_bytes_per_pixel(format: u32) u32 {
+    // Non-FourCC SDL3 pixel formats have bit 28 set (SDL_DEFINE_PIXELFORMAT) and store
+    // bytes-per-pixel in the lowest 8 bits.
+    if ((format >> 28) & 0x0f) == 1 {
+        return format & 0xff
+    }
+    return 0
+}
+
+/// Active pixel lock on a `Surface`, providing zero-copy mutable access to pixel memory.
+///
+/// Call `unlock()` when finished (e.g. via `defer { lock.unlock() }`). After `unlock()`,
+/// `pixels()` safely returns an empty slice.
++ class SurfaceLock {
+    surf: Surface
+    data: ?ptr (null)
+    byte_len: uint (0)
+    lock_pitch: i32 (0)
+    lock_w: i32 (0)
+    lock_h: i32 (0)
+    active: bool (false)
+
+    /// Row stride in bytes.
+    + get pitch: i32 { return this.lock_pitch }
+    /// Surface width in pixels.
+    + get width: i32 { return this.lock_w }
+    /// Surface height in pixels.
+    + get height: i32 { return this.lock_h }
+    /// Returns `true` while the surface remains locked.
+    + get is_locked: bool { return this.active }
+
+    /// Returns a bounds-checked mutable slice over the locked surface pixel buffer.
+    ///
+    /// Returns an empty slice after `unlock()`.
+    + fn pixels() local mut &[u8] {
+        if !this.active : return [u8]{}
+        let p = this.data ?! return [u8]{}
+        @unsafe
+        return [u8]{ owner: null, data: p.@cast(*[u8]), length: this.byte_len }
+    }
+
+    /// Releases the lock on the underlying surface. Safe to call multiple times.
+    + fn unlock() {
+        if !this.active : return
+        this.active = false
+        this.data = null
+        this.byte_len = 0
+        let h = this.surf.raw_handle()
+        if isset(h) {
+            @unsafe
+            SDL_UnlockSurface(h)
+        }
+    }
+}
+
+/// A CPU-memory pixel buffer (`SDL_Surface`). Call `destroy()` when done.
++ class Surface {
+    handle: ?ptr (null)
+
+    /// Creates a new zero-initialized surface with the given dimensions and pixel format.
+    + static fn create(width: i32, height: i32, format: u32 (PIXELFORMAT_RGBA32)) Surface !SdlError {
+        if width <= 0 || height <= 0 : throw .failed("invalid surface dimensions")
+        let h = SDL_CreateSurface(width, height, format)
+        if !isset(h) : throw .failed(get_error())
+        return Surface{ handle: h }
+    }
+
+    /// Creates an SDL-owned `PIXELFORMAT_RGBA32` surface initialized by copying `rgba` bytes.
+    ///
+    /// Validates dimensions and buffer length using overflow-safe arithmetic.
+    + static fn from_rgba(width: i32, height: i32, rgba: local &[u8]) Surface !SdlError {
+        if width <= 0 || height <= 0 || width > 0x7fffffff / 4 {
+            throw .failed("invalid RGBA surface dimensions")
+        }
+        let row_bytes: u64 = width.to(u64) * 4
+        let required: u64 = row_bytes * height.to(u64)
+        if rgba.length.to(u64) < required {
+            throw .failed("RGBA buffer too small for surface dimensions")
+        }
+        let surf = Surface.create(width, height, PIXELFORMAT_RGBA32) ! throw E
+        let lock = surf.lock() ! {
+            surf.destroy()
+            throw E
+        }
+        let dst = lock.pixels()
+        let dst_pitch = lock.pitch
+        if dst_pitch <= 0 || dst_pitch.to(u64) < row_bytes {
+            lock.unlock()
+            surf.destroy()
+            throw .failed("surface pitch smaller than row width")
+        }
+        let y: u64 = 0
+        let h_u64 = height.to(u64)
+        let row_len = row_bytes.to(uint)
+        let pitch_u = dst_pitch.to(uint)
+        while y < h_u64 {
+            let src_off = (y * row_bytes).to(uint)
+            let dst_off = (y.to(uint)) * pitch_u
+            if dst_off + row_len > dst.length {
+                lock.unlock()
+                surf.destroy()
+                throw .failed("surface pixel buffer out of bounds")
+            }
+            @memcpy(rgba.data.@offset(src_off), dst.data.@offset(dst_off), row_len)
+            y++
+        }
+        lock.unlock()
+        return surf
+    }
+
+    /// Loads a Windows BMP image from `path` into a new `Surface`.
+    + static fn load_bmp(path: String) Surface !SdlError {
+        @unsafe
+        let h = SDL_LoadBMP(path.data_cstring)
+        if !isset(h) : throw .failed(get_error())
+        return Surface{ handle: h }
+    }
+
+    /// Returns the raw `SDL_Surface*` pointer for FFI interoperability, or `null` if destroyed.
+    + fn raw_handle() ?ptr {
+        return this.handle
+    }
+
+    /// Returns `true` if this surface has not been destroyed.
+    + get is_valid: bool {
+        return isset(this.handle)
+    }
+
+    fn header() SurfaceHeader {
+        let h = this.handle ?! return SurfaceHeader{}
+        @unsafe
+        return h.@cast(*[SurfaceHeader])[0]
+    }
+
+    /// Surface width in pixels, or `0` if destroyed.
+    + get width: i32 { return this.header().w }
+    /// Surface height in pixels, or `0` if destroyed.
+    + get height: i32 { return this.header().h }
+    /// Row stride in bytes, or `0` if destroyed.
+    + get pitch: i32 { return this.header().pitch }
+    /// SDL3 pixel format constant, or `0` if destroyed.
+    + get format: u32 { return this.header().format }
+
+    /// Releases the underlying `SDL_Surface`. Safe to call multiple times.
+    + fn destroy() {
+        let h = this.handle
+        if isset(h) {
+            @unsafe
+            SDL_DestroySurface(h)
+            this.handle = null
+        }
+    }
+
+    /// Saves this surface to `path` as a BMP image.
+    + fn save_bmp(path: String) bool {
+        let h = this.handle ?! return false
+        @unsafe
+        return SDL_SaveBMP(h, path.data_cstring)
+    }
+
+    /// Returns a new `Surface` converted to `format`. Caller must `destroy()` the returned surface.
+    + fn convert(format: u32) Surface !SdlError {
+        let h = this.handle ?! throw .failed("surface is destroyed")
+        @unsafe
+        let nh = SDL_ConvertSurface(h, format)
+        if !isset(nh) : throw .failed(get_error())
+        return Surface{ handle: nh }
+    }
+
+    /// Locks the surface for direct zero-copy CPU pixel access.
+    + fn lock() SurfaceLock !SdlError {
+        let h = this.handle ?! throw .failed("surface is destroyed")
+        @unsafe
+        if !SDL_LockSurface(h) : throw .failed(get_error())
+        let hdr = this.header()
+        let p = hdr.pixels
+        if !isset(p) || hdr.w < 0 || hdr.h < 0 || hdr.pitch < 0 {
+            @unsafe
+            SDL_UnlockSurface(h)
+            throw .failed("surface has invalid pixel layout")
+        }
+        let total_u64: u64 = hdr.h.to(u64) * hdr.pitch.to(u64)
+        if total_u64 > uint.$max.to(u64) {
+            @unsafe
+            SDL_UnlockSurface(h)
+            throw .failed("surface byte size overflows uint")
+        }
+        return SurfaceLock{
+            surf: this,
+            data: p,
+            byte_len: total_u64.to(uint),
+            lock_pitch: hdr.pitch,
+            lock_w: hdr.w,
+            lock_h: hdr.h,
+            active: true
+        }
+    }
+
+    /// Copies the surface's pixel rows tightly into caller-provided `out` without allocating.
+    ///
+    /// Returns the number of bytes written. Throws `SdlError` if `out` is too small or the surface
+    /// is invalid.
+    + fn copy_pixels_into(out: local mut &[u8]) uint !SdlError {
+        let lock = this.lock() ! throw E
+        let src = lock.pixels()
+        let w = lock.width
+        let h = lock.height
+        let pitch = lock.pitch
+        let bpp = pixel_format_bytes_per_pixel(this.format)
+        let row_bytes: u64 = bpp > 0 ? w.to(u64) * bpp.to(u64) : pitch.to(u64)
+        let needed: u64 = row_bytes * h.to(u64)
+        if needed > out.length.to(u64) {
+            lock.unlock()
+            throw .failed("output buffer too small for surface pixels")
+        }
+        let y: u64 = 0
+        let h_u64 = h.to(u64)
+        let row_len = row_bytes.to(uint)
+        let pitch_u = pitch.to(uint)
+        while y < h_u64 {
+            let src_off = y.to(uint) * pitch_u
+            let dst_off = (y * row_bytes).to(uint)
+            if src_off + row_len > src.length {
+                lock.unlock()
+                throw .failed("surface pixel buffer out of bounds")
+            }
+            @memcpy(src.data.@offset(src_off), out.data.@offset(dst_off), row_len)
+            y++
+        }
+        lock.unlock()
+        return needed.to(uint)
+    }
+}

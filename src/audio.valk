@@ -1,0 +1,116 @@
+// Safe SDL3 audio stream wrapper (`AudioStream`).
+
+/// An SDL3 audio stream bound to an audio playback or recording device (`SDL_AudioStream`).
+///
+/// Requires `INIT_AUDIO` to be initialized. Newly opened device streams start paused; call `resume()`
+/// to start playback or recording, and call `destroy()` when done.
++ class AudioStream {
+    handle: ?ptr (null)
+
+    /// Opens an audio stream on the system's default playback device using `spec`.
+    + static fn open_default_playback(spec: AudioSpec) AudioStream !SdlError {
+        return AudioStream.open(AUDIO_DEVICE_DEFAULT_PLAYBACK, spec) ! throw E
+    }
+
+    /// Opens an audio stream on the system's default recording (microphone) device using `spec`.
+    + static fn open_default_recording(spec: AudioSpec) AudioStream !SdlError {
+        return AudioStream.open(AUDIO_DEVICE_DEFAULT_RECORDING, spec) ! throw E
+    }
+
+    /// Opens an audio stream bound to `device_id` (`AUDIO_DEVICE_DEFAULT_PLAYBACK`,
+    /// `AUDIO_DEVICE_DEFAULT_RECORDING`, or a specific SDL3 audio device ID).
+    + static fn open(device_id: u32, spec: AudioSpec) AudioStream !SdlError {
+        if spec.channels <= 0 || spec.freq <= 0 : throw .failed("invalid audio spec")
+        let s = spec
+        @unsafe
+        let h = SDL_OpenAudioDeviceStream(device_id, &s, null, null)
+        if !isset(h) : throw .failed(get_error())
+        return AudioStream{ handle: h }
+    }
+
+    /// Returns the raw `SDL_AudioStream*` pointer for FFI interoperability, or `null` if destroyed.
+    + fn raw_handle() ?ptr { return this.handle }
+    /// Returns `true` if this stream has not been destroyed.
+    + get is_valid: bool { return isset(this.handle) }
+
+    /// Queues raw PCM bytes into the stream for playback.
+    ///
+    /// Returns `true` immediately for empty slices and rejects slices exceeding `i32` length bounds.
+    + fn put_data(data: local &[u8]) bool {
+        let h = this.handle ?! return false
+        if data.length == 0 : return true
+        if data.length > 0x7fffffff : return false
+        @unsafe
+        return SDL_PutAudioStreamData(h, data.data, data.length.to(i32))
+    }
+
+    /// Reads converted/recorded PCM bytes directly into caller-provided `out` without allocating.
+    ///
+    /// Returns the number of bytes written (`>= 0`), or `-1` on error.
+    + fn get_data_into(out: local mut &[u8]) i32 {
+        let h = this.handle ?! return -1
+        if out.length == 0 : return 0
+        let cap: i32 = out.length > 0x7fffffff ? 0x7fffffff : out.length.to(i32)
+        @unsafe
+        return SDL_GetAudioStreamData(h, out.data, cap)
+    }
+
+    /// Returns the number of bytes currently queued in the stream, or `-1` on error.
+    + fn queued_bytes() i32 {
+        let h = this.handle ?! return -1
+        @unsafe
+        return SDL_GetAudioStreamQueued(h)
+    }
+
+    /// Starts or resumes audio playback/recording on the bound device.
+    + fn resume() bool {
+        let h = this.handle ?! return false
+        @unsafe
+        return SDL_ResumeAudioStreamDevice(h)
+    }
+
+    /// Pauses audio playback/recording on the bound device.
+    + fn pause() bool {
+        let h = this.handle ?! return false
+        @unsafe
+        return SDL_PauseAudioStreamDevice(h)
+    }
+
+    /// Discards all currently queued audio data from the stream.
+    + fn clear() bool {
+        let h = this.handle ?! return false
+        @unsafe
+        return SDL_ClearAudioStream(h)
+    }
+
+    /// Marks the end of an input burst so SDL3 flushes any buffered resampler samples.
+    + fn flush() bool {
+        let h = this.handle ?! return false
+        @unsafe
+        return SDL_FlushAudioStream(h)
+    }
+
+    /// Sets the stream output volume multiplier (`0.0` = silence, `1.0` = unity gain).
+    + fn set_gain(gain: f32) bool {
+        let h = this.handle ?! return false
+        @unsafe
+        return SDL_SetAudioStreamGain(h, gain)
+    }
+
+    /// Returns the current stream gain multiplier, or `-1.0` on error.
+    + fn gain() f32 {
+        let h = this.handle ?! return -1.0
+        @unsafe
+        return SDL_GetAudioStreamGain(h)
+    }
+
+    /// Destroys the audio stream and closes its associated audio device. Safe to call multiple times.
+    + fn destroy() {
+        let h = this.handle
+        if isset(h) {
+            @unsafe
+            SDL_DestroyAudioStream(h)
+            this.handle = null
+        }
+    }
+}

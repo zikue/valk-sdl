@@ -1,0 +1,99 @@
+// Safe SDL3 gamepad subsystem wrappers (`Gamepad` and device enumeration).
+
+/// Returns the instance IDs of all currently connected gamepads. Requires `INIT_GAMEPAD`.
++ fn get_gamepads() Array[u32] {
+    let out = Array[u32]{}
+    let count: i32 = 0
+    let ids = SDL_GetGamepads(&count)
+    if !isset(ids) : return out
+    let i: i32 = 0
+    while i < count {
+        @unsafe
+        out.append(ids[i.to(uint)])
+        i++
+    }
+    @unsafe
+    SDL_free(ids.@cast(?ptr))
+    return out
+}
+
+/// Returns `true` if `instance_id` corresponds to a supported SDL3 gamepad.
++ fn is_gamepad(instance_id: u32) bool {
+    return SDL_IsGamepad(instance_id)
+}
+
+/// An opened SDL3 game controller (`SDL_Gamepad`). Call `close()` or `destroy()` when done.
++ class Gamepad {
+    handle: ?ptr (null)
+
+    /// Opens the gamepad identified by `instance_id` (from `get_gamepads()` or `EVENT_GAMEPAD_ADDED`).
+    + static fn open(instance_id: u32) Gamepad !SdlError {
+        let h = SDL_OpenGamepad(instance_id)
+        if !isset(h) : throw .failed(get_error())
+        return Gamepad{ handle: h }
+    }
+
+    /// Returns the raw `SDL_Gamepad*` pointer for FFI interoperability, or `null` if closed.
+    + fn raw_handle() ?ptr { return this.handle }
+    /// Returns `true` if this gamepad handle is still open.
+    + get is_valid: bool { return isset(this.handle) }
+
+    /// Returns the human-readable controller name, or `""` if unknown or closed.
+    + fn name() String {
+        let h = this.handle ?! return ""
+        @unsafe
+        let p = SDL_GetGamepadName(h)
+        if isset(p) : return p.to_string()
+        return ""
+    }
+
+    /// Returns the joystick instance ID of this gamepad, or `0` if closed.
+    + fn id() u32 {
+        let h = this.handle ?! return 0
+        @unsafe
+        return SDL_GetGamepadID(h)
+    }
+
+    /// Returns `true` if the physical gamepad is still connected.
+    + fn connected() bool {
+        let h = this.handle ?! return false
+        @unsafe
+        return SDL_GamepadConnected(h)
+    }
+
+    /// Returns `true` if `button` is currently pressed.
+    + fn get_button(button: GamepadButton) bool {
+        let h = this.handle ?! return false
+        @unsafe
+        return SDL_GetGamepadButton(h, button.to(i32))
+    }
+
+    /// Returns the current value of analog `axis` (`-32768..32767` for sticks, `0..32767` for triggers).
+    + fn get_axis(axis: GamepadAxis) i16 {
+        let h = this.handle ?! return 0
+        @unsafe
+        return SDL_GetGamepadAxis(h, axis.to(i32))
+    }
+
+    /// Starts a rumble (vibration) effect on the gamepad's low/high frequency motors for `duration_ms` ms.
+    + fn rumble(low_frequency: u16, high_frequency: u16, duration_ms: u32) bool {
+        let h = this.handle ?! return false
+        @unsafe
+        return SDL_RumbleGamepad(h, low_frequency, high_frequency, duration_ms)
+    }
+
+    /// Closes the gamepad handle. Safe to call multiple times.
+    + fn close() {
+        let h = this.handle
+        if isset(h) {
+            @unsafe
+            SDL_CloseGamepad(h)
+            this.handle = null
+        }
+    }
+
+    /// Alias for `close()` for consistency with other `valk-sdl` resource handles.
+    + fn destroy() {
+        this.close()
+    }
+}

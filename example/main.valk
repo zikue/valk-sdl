@@ -18,16 +18,17 @@ fn main() {
         exit(1)
     }
     defer { ren.destroy() }
-    ren.set_vsync(1)
+    let vsync_ok = ren.set_vsync(1)
 
     let running = true
+    let ev = sdl.Event{}
     while running {
-        while true {
-            let ev = sdl.poll_event() ?! break
+        while sdl.poll_event_into(&ev) {
             if ev.type == sdl.EVENT_QUIT || ev.type == sdl.EVENT_WINDOW_CLOSE_REQUESTED {
                 running = false
             }
-            if ev.type == sdl.EVENT_KEY_DOWN && ev.key().key == sdl.SDLK_ESCAPE {
+            let key = ev.as_key()
+            if isset(key) && key.down && key.key == sdl.SDLK_ESCAPE {
                 running = false
             }
         }
@@ -36,6 +37,6 @@ fn main() {
         ren.set_draw_color(79, 143, 247, 255)
         ren.fill_rect(.{ x: 120, y: 100, w: 560, h: 300 })
         ren.present()
-        sdl.delay(16)
+        if !vsync_ok : sdl.delay(16)
     }
 }

@@ -1,66 +1,104 @@
 // SDL3 C-compatible value structs and event union accessors.
 
+/// Error returned when an SDL3 call fails.
 + union SdlError {
     failed(String)
 
+    /// Returns the underlying SDL3 error message.
     + get message: String {
         return match this : String {
             .failed(msg) => msg
         }
     }
 
+    /// Formats the error as a string.
     + fn to_string() String $auto {
         return this.message
     }
 }
 
+/// Integer rectangle in screen or pixel coordinates (`SDL_Rect`).
 + struct Rect {
     + x: i32 (0)
     + y: i32 (0)
     + w: i32 (0)
     + h: i32 (0)
+
+    /// Converts this integer rectangle to a floating-point `FRect`.
+    + fn to_frect() FRect {
+        return .{ x: this.x.to(f32), y: this.y.to(f32), w: this.w.to(f32), h: this.h.to(f32) }
+    }
 }
 
+/// Floating-point rectangle (`SDL_FRect`).
 + struct FRect {
     + x: f32 (0)
     + y: f32 (0)
     + w: f32 (0)
     + h: f32 (0)
+
+    /// Converts this floating-point rectangle to an integer `Rect` by truncating components.
+    + fn to_rect() Rect {
+        return .{ x: this.x.to(i32), y: this.y.to(i32), w: this.w.to(i32), h: this.h.to(i32) }
+    }
 }
 
+/// Integer 2D point (`SDL_Point`).
 + struct Point {
     + x: i32 (0)
     + y: i32 (0)
 }
 
+/// Floating-point 2D point (`SDL_FPoint`).
 + struct FPoint {
     + x: f32 (0)
     + y: f32 (0)
 }
 
+/// 8-bit-per-channel RGBA color (`SDL_Color`).
 + struct Color {
     + r: u8 (0)
     + g: u8 (0)
     + b: u8 (0)
     + a: u8 (255)
 
+    /// Constructs an opaque `Color` (`a = 255`).
     + static fn rgb(r: u8, g: u8, b: u8) Color { return .{ r: r, g: g, b: b, a: 255 } }
+    /// Constructs a `Color` with explicit alpha.
     + static fn rgba(r: u8, g: u8, b: u8, a: u8) Color { return .{ r: r, g: g, b: b, a: a } }
+
+    /// Converts this 8-bit color to a normalized floating-point `FColor` in `[0.0, 1.0]`.
+    + fn to_fcolor() FColor {
+        return .{
+            r: this.r.to(f32) / 255.0,
+            g: this.g.to(f32) / 255.0,
+            b: this.b.to(f32) / 255.0,
+            a: this.a.to(f32) / 255.0
+        }
+    }
 }
 
+/// Floating-point RGBA color (`SDL_FColor`), with components typically in `[0.0, 1.0]`.
 + struct FColor {
     + r: f32 (0)
     + g: f32 (0)
     + b: f32 (0)
     + a: f32 (1)
+
+    /// Constructs an opaque `FColor` (`a = 1.0`).
+    + static fn rgb(r: f32, g: f32, b: f32) FColor { return .{ r: r, g: g, b: b, a: 1.0 } }
+    /// Constructs an `FColor` with explicit alpha.
+    + static fn rgba(r: f32, g: f32, b: f32, a: f32) FColor { return .{ r: r, g: g, b: b, a: a } }
 }
 
+/// Geometry vertex used by `Renderer.geometry()` (`SDL_Vertex`).
 + struct Vertex {
     + position: FPoint (.{})
     + color: FColor (.{})
     + tex_coord: FPoint (.{})
 }
 
+/// C-ABI prefix of `SDL_Surface`. Prefer using the safe `Surface` class over reading raw pointers.
 + struct SurfaceHeader {
     + flags: u32 (0)
     + format: u32 (0)
@@ -71,6 +109,54 @@
     + pixels: ?ptr (null)
 }
 
+/// Display mode description returned by `get_desktop_display_mode()` (`SDL_DisplayMode`).
++ struct DisplayMode {
+    + display_id: u32 (0)
+    + format: u32 (0)
+    + w: i32 (0)
+    + h: i32 (0)
+    + pixel_density: f32 (0)
+    + refresh_rate: f32 (0)
+    + refresh_rate_numerator: i32 (0)
+    + refresh_rate_denominator: i32 (0)
+    internal: ?ptr (null)
+}
+
+/// Extension filter for native file dialogs (e.g. `DialogFileFilter{ name: "Images", pattern: "png;jpg" }`).
++ struct DialogFileFilter {
+    + name: String ("")
+    + pattern: String ("")
+}
+
+// C-ABI struct matching SDL_DialogFileFilter.
+struct SdlDialogFileFilter {
+    name: ?cstring (null)
+    pattern: ?cstring (null)
+}
+
+/// Audio stream format specification (`SDL_AudioSpec`).
++ struct AudioSpec {
+    + format: u32 (AUDIO_F32)
+    + channels: i32 (2)
+    + freq: i32 (48000)
+
+    /// Constructs an `AudioSpec` using a typed `AudioFormat`.
+    + static fn create(format: AudioFormat, channels: i32, freq: i32) AudioSpec {
+        return .{ format: format.to(u32), channels: channels, freq: freq }
+    }
+}
+
+/// Display state change event (`SDL_DisplayEvent`).
++ struct DisplayEvent {
+    + type: u32 (0)
+    reserved: u32 (0)
+    + timestamp: u64 (0)
+    + display_id: u32 (0)
+    + data1: i32 (0)
+    + data2: i32 (0)
+}
+
+/// Window state change event (`SDL_WindowEvent`).
 + struct WindowEvent {
     + type: u32 (0)
     reserved: u32 (0)
@@ -80,6 +166,7 @@
     + data2: i32 (0)
 }
 
+/// Keyboard press/release event (`SDL_KeyboardEvent`).
 + struct KeyboardEvent {
     + type: u32 (0)
     reserved: u32 (0)
@@ -94,6 +181,7 @@
     + repeat: bool (false)
 }
 
+/// Mouse pointer motion event (`SDL_MouseMotionEvent`). Coordinates are in logical window coordinates.
 + struct MouseMotionEvent {
     + type: u32 (0)
     reserved: u32 (0)
@@ -107,6 +195,7 @@
     + yrel: f32 (0)
 }
 
+/// Mouse button press/release event (`SDL_MouseButtonEvent`). Coordinates are in logical window coordinates.
 + struct MouseButtonEvent {
     + type: u32 (0)
     reserved: u32 (0)
@@ -121,6 +210,7 @@
     + y: f32 (0)
 }
 
+/// Mouse wheel scroll event (`SDL_MouseWheelEvent`).
 + struct MouseWheelEvent {
     + type: u32 (0)
     reserved: u32 (0)
@@ -132,8 +222,14 @@
     + direction: u32 (0)
     + mouse_x: f32 (0)
     + mouse_y: f32 (0)
+    + integer_x: i32 (0)
+    + integer_y: i32 (0)
 }
 
+/// UTF-8 text input event (`SDL_TextInputEvent`).
+///
+/// Note: The underlying SDL3 string pointer is only valid until the next event pump; read `.text`
+/// immediately while handling the event.
 + struct TextInputEvent {
     + type: u32 (0)
     reserved: u32 (0)
@@ -142,6 +238,7 @@
     _pad: u32 (0)
     text_ptr: ?cstring (null)
 
+    /// Copies the UTF-8 text payload into a managed Valk `String`.
     + get text: String {
         let p = this.text_ptr
         if isset(p) : return p.to_string()
@@ -149,6 +246,10 @@
     }
 }
 
+/// IME text composition event (`SDL_TextEditingEvent`).
+///
+/// Note: The underlying SDL3 string pointer is only valid until the next event pump; read `.text`
+/// immediately while handling the event.
 + struct TextEditingEvent {
     + type: u32 (0)
     reserved: u32 (0)
@@ -159,6 +260,7 @@
     + start: i32 (0)
     + length: i32 (0)
 
+    /// Copies the UTF-8 composition text into a managed Valk `String`.
     + get text: String {
         let p = this.text_ptr
         if isset(p) : return p.to_string()
@@ -166,6 +268,10 @@
     }
 }
 
+/// Drag-and-drop event (`SDL_DropEvent`).
+///
+/// Note: The underlying SDL3 `source` and `data` pointers are only valid until the next event pump;
+/// read `.source` and `.data` immediately while handling the event.
 + struct DropEvent {
     + type: u32 (0)
     reserved: u32 (0)
@@ -177,12 +283,14 @@
     source_ptr: ?cstring (null)
     data_ptr: ?cstring (null)
 
+    /// Copies the drop source identifier into a managed Valk `String`.
     + get source: String {
         let p = this.source_ptr
         if isset(p) : return p.to_string()
         return ""
     }
 
+    /// Copies the dropped file path or text payload into a managed Valk `String`.
     + get data: String {
         let p = this.data_ptr
         if isset(p) : return p.to_string()
@@ -190,52 +298,285 @@
     }
 }
 
-/// 128-byte, 8-byte-aligned buffer matching `SDL_Event`.
+/// User-defined application event (`SDL_UserEvent`), pushed via `push_event()`.
++ struct UserEvent {
+    + type: u32 (0)
+    reserved: u32 (0)
+    + timestamp: u64 (0)
+    + window_id: u32 (0)
+    + code: i32 (0)
+    + data1: uint (0)
+    + data2: uint (0)
+}
+
+/// Gamepad analog axis motion event (`SDL_GamepadAxisEvent`).
++ struct GamepadAxisEvent {
+    + type: u32 (0)
+    reserved: u32 (0)
+    + timestamp: u64 (0)
+    + which: u32 (0)
+    + axis: u8 (0)
+    _pad1: u8 (0)
+    _pad2: u8 (0)
+    _pad3: u8 (0)
+    + value: i16 (0)
+    _pad4: u16 (0)
+    _pad5: u32 (0)
+}
+
+/// Gamepad button press/release event (`SDL_GamepadButtonEvent`).
++ struct GamepadButtonEvent {
+    + type: u32 (0)
+    reserved: u32 (0)
+    + timestamp: u64 (0)
+    + which: u32 (0)
+    + button: u8 (0)
+    + down: bool (false)
+    _pad1: u8 (0)
+    _pad2: u8 (0)
+}
+
+/// Gamepad hotplug/mapping event (`SDL_GamepadDeviceEvent`).
++ struct GamepadDeviceEvent {
+    + type: u32 (0)
+    reserved: u32 (0)
+    + timestamp: u64 (0)
+    + which: u32 (0)
+}
+
+/// Audio device hotplug/format change event (`SDL_AudioDeviceEvent`).
++ struct AudioDeviceEvent {
+    + type: u32 (0)
+    reserved: u32 (0)
+    + timestamp: u64 (0)
+    + which: u32 (0)
+    + recording: bool (false)
+    _pad1: u8 (0)
+    _pad2: u8 (0)
+    _pad3: u8 (0)
+}
+
+/// 128-byte, 8-byte-aligned event union buffer matching `SDL_Event`.
+///
+/// Prefer the type-checked `as_*()` optional extractors (e.g. `ev.as_key()`, `ev.as_text()`).
+/// Pointer-bearing accessors (`text()`, `text_editing()`, `drop()`) also validate `this.type`
+/// and return an empty struct on type mismatch rather than dereferencing invalid pointers.
+/// String pointers inside SDL3 events are only valid until the next `poll_event` / `pump_events`.
 + struct Event {
     raw: [u64 x 16] (.{ 0 ... })
 
+    /// Creates an `EVENT_QUIT` event suitable for `push_event()`.
+    + static fn quit() Event {
+        let ev = Event{}
+        @unsafe
+        (&ev.raw).@cast(*[u32])[0] = EVENT_QUIT
+        return ev
+    }
+
+    /// Creates a user-defined event suitable for `push_event()`.
+    ///
+    /// `event_type` should normally be a value returned by `register_events()` (in `[EVENT_USER, EVENT_LAST)`).
+    + static fn user(event_type: u32, code: i32 (0), data1: uint (0), data2: uint (0), window_id: u32 (0)) Event {
+        let ev = Event{}
+        let u = UserEvent{
+            type: event_type,
+            window_id: window_id,
+            code: code,
+            data1: data1,
+            data2: data2
+        }
+        @unsafe
+        (&ev.raw).@cast(*[UserEvent])[0] = u
+        return ev
+    }
+
+    /// Returns the `SDL_EventType` discriminant of this event.
     + get type: u32 {
         @unsafe
         return (&this.raw).@cast(*[u32])[0]
     }
 
+    /// Returns the `DisplayEvent` payload if this is a display event, else `null`.
+    + fn as_display() ?DisplayEvent {
+        let t = this.type
+        if t < EVENT_DISPLAY_ORIENTATION || t > EVENT_DISPLAY_USABLE_BOUNDS_CHANGED : return null
+        @unsafe
+        return (&this.raw).@cast(*[DisplayEvent])[0]
+    }
+
+    /// Returns the `WindowEvent` payload if this is a window event, else `null`.
+    + fn as_window() ?WindowEvent {
+        let t = this.type
+        if t < EVENT_WINDOW_SHOWN || t > 0x21a : return null
+        @unsafe
+        return (&this.raw).@cast(*[WindowEvent])[0]
+    }
+
+    /// Returns the `KeyboardEvent` payload if this is `EVENT_KEY_DOWN` or `EVENT_KEY_UP`, else `null`.
+    + fn as_key() ?KeyboardEvent {
+        let t = this.type
+        if t != EVENT_KEY_DOWN && t != EVENT_KEY_UP : return null
+        @unsafe
+        return (&this.raw).@cast(*[KeyboardEvent])[0]
+    }
+
+    /// Returns the `MouseMotionEvent` payload if this is `EVENT_MOUSE_MOTION`, else `null`.
+    + fn as_motion() ?MouseMotionEvent {
+        if this.type != EVENT_MOUSE_MOTION : return null
+        @unsafe
+        return (&this.raw).@cast(*[MouseMotionEvent])[0]
+    }
+
+    /// Returns the `MouseButtonEvent` payload if this is a mouse button event, else `null`.
+    + fn as_button() ?MouseButtonEvent {
+        let t = this.type
+        if t != EVENT_MOUSE_BUTTON_DOWN && t != EVENT_MOUSE_BUTTON_UP : return null
+        @unsafe
+        return (&this.raw).@cast(*[MouseButtonEvent])[0]
+    }
+
+    /// Returns the `MouseWheelEvent` payload if this is `EVENT_MOUSE_WHEEL`, else `null`.
+    + fn as_wheel() ?MouseWheelEvent {
+        if this.type != EVENT_MOUSE_WHEEL : return null
+        @unsafe
+        return (&this.raw).@cast(*[MouseWheelEvent])[0]
+    }
+
+    /// Returns the `TextInputEvent` payload if this is `EVENT_TEXT_INPUT`, else `null`.
+    + fn as_text() ?TextInputEvent {
+        if this.type != EVENT_TEXT_INPUT : return null
+        @unsafe
+        return (&this.raw).@cast(*[TextInputEvent])[0]
+    }
+
+    /// Returns the `TextEditingEvent` payload if this is `EVENT_TEXT_EDITING`, else `null`.
+    + fn as_text_editing() ?TextEditingEvent {
+        if this.type != EVENT_TEXT_EDITING : return null
+        @unsafe
+        return (&this.raw).@cast(*[TextEditingEvent])[0]
+    }
+
+    /// Returns the `DropEvent` payload if this is a drag-and-drop event, else `null`.
+    + fn as_drop() ?DropEvent {
+        let t = this.type
+        if t < EVENT_DROP_FILE || t > EVENT_DROP_POSITION : return null
+        @unsafe
+        return (&this.raw).@cast(*[DropEvent])[0]
+    }
+
+    /// Returns the `UserEvent` payload if `this.type` is in `[EVENT_USER, EVENT_LAST)`, else `null`.
+    + fn as_user() ?UserEvent {
+        let t = this.type
+        if t < EVENT_USER || t >= EVENT_LAST : return null
+        @unsafe
+        return (&this.raw).@cast(*[UserEvent])[0]
+    }
+
+    /// Returns the `GamepadAxisEvent` payload if this is `EVENT_GAMEPAD_AXIS_MOTION`, else `null`.
+    + fn as_gamepad_axis() ?GamepadAxisEvent {
+        if this.type != EVENT_GAMEPAD_AXIS_MOTION : return null
+        @unsafe
+        return (&this.raw).@cast(*[GamepadAxisEvent])[0]
+    }
+
+    /// Returns the `GamepadButtonEvent` payload if this is a gamepad button event, else `null`.
+    + fn as_gamepad_button() ?GamepadButtonEvent {
+        let t = this.type
+        if t != EVENT_GAMEPAD_BUTTON_DOWN && t != EVENT_GAMEPAD_BUTTON_UP : return null
+        @unsafe
+        return (&this.raw).@cast(*[GamepadButtonEvent])[0]
+    }
+
+    /// Returns the `GamepadDeviceEvent` payload if this is a gamepad device event, else `null`.
+    + fn as_gamepad_device() ?GamepadDeviceEvent {
+        let t = this.type
+        if t != EVENT_GAMEPAD_ADDED && t != EVENT_GAMEPAD_REMOVED && t != EVENT_GAMEPAD_REMAPPED && t != EVENT_GAMEPAD_UPDATE_COMPLETE && t != EVENT_GAMEPAD_STEAM_HANDLE_UPDATED {
+            return null
+        }
+        @unsafe
+        return (&this.raw).@cast(*[GamepadDeviceEvent])[0]
+    }
+
+    /// Returns the `AudioDeviceEvent` payload if this is an audio device event, else `null`.
+    + fn as_audio_device() ?AudioDeviceEvent {
+        let t = this.type
+        if t < EVENT_AUDIO_DEVICE_ADDED || t > EVENT_AUDIO_DEVICE_FORMAT_CHANGED : return null
+        @unsafe
+        return (&this.raw).@cast(*[AudioDeviceEvent])[0]
+    }
+
+    /// Interprets this event as a `DisplayEvent`.
+    + fn display() DisplayEvent {
+        return this.as_display() ?? DisplayEvent{}
+    }
+
+    /// Interprets this event as a `WindowEvent`.
     + fn window() WindowEvent {
         @unsafe
         return (&this.raw).@cast(*[WindowEvent])[0]
     }
 
+    /// Interprets this event as a `KeyboardEvent`.
     + fn key() KeyboardEvent {
         @unsafe
         return (&this.raw).@cast(*[KeyboardEvent])[0]
     }
 
+    /// Interprets this event as a `MouseMotionEvent`.
     + fn motion() MouseMotionEvent {
         @unsafe
         return (&this.raw).@cast(*[MouseMotionEvent])[0]
     }
 
+    /// Interprets this event as a `MouseButtonEvent`.
     + fn button() MouseButtonEvent {
         @unsafe
         return (&this.raw).@cast(*[MouseButtonEvent])[0]
     }
 
+    /// Interprets this event as a `MouseWheelEvent`.
     + fn wheel() MouseWheelEvent {
         @unsafe
         return (&this.raw).@cast(*[MouseWheelEvent])[0]
     }
 
+    /// Interprets this event as a `TextInputEvent`. Returns an empty event if `this.type != EVENT_TEXT_INPUT`.
     + fn text() TextInputEvent {
-        @unsafe
-        return (&this.raw).@cast(*[TextInputEvent])[0]
+        return this.as_text() ?? TextInputEvent{}
     }
 
+    /// Interprets this event as a `TextEditingEvent`. Returns an empty event if `this.type != EVENT_TEXT_EDITING`.
     + fn text_editing() TextEditingEvent {
-        @unsafe
-        return (&this.raw).@cast(*[TextEditingEvent])[0]
+        return this.as_text_editing() ?? TextEditingEvent{}
     }
 
+    /// Interprets this event as a `DropEvent`. Returns an empty event if `this.type` is not a drop event.
     + fn drop() DropEvent {
-        @unsafe
-        return (&this.raw).@cast(*[DropEvent])[0]
+        return this.as_drop() ?? DropEvent{}
+    }
+
+    /// Interprets this event as a `UserEvent`. Returns an empty event if `this.type` is not a user event.
+    + fn user_event() UserEvent {
+        return this.as_user() ?? UserEvent{}
+    }
+
+    /// Interprets this event as a `GamepadAxisEvent`. Returns an empty event on type mismatch.
+    + fn gamepad_axis() GamepadAxisEvent {
+        return this.as_gamepad_axis() ?? GamepadAxisEvent{}
+    }
+
+    /// Interprets this event as a `GamepadButtonEvent`. Returns an empty event on type mismatch.
+    + fn gamepad_button() GamepadButtonEvent {
+        return this.as_gamepad_button() ?? GamepadButtonEvent{}
+    }
+
+    /// Interprets this event as a `GamepadDeviceEvent`. Returns an empty event on type mismatch.
+    + fn gamepad_device() GamepadDeviceEvent {
+        return this.as_gamepad_device() ?? GamepadDeviceEvent{}
+    }
+
+    /// Interprets this event as an `AudioDeviceEvent`. Returns an empty event on type mismatch.
+    + fn audio_device() AudioDeviceEvent {
+        return this.as_audio_device() ?? AudioDeviceEvent{}
     }
 }

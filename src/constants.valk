@@ -1,48 +1,83 @@
 // SDL3 constants, flags, pixel formats, events, and key/scancode values.
 
 // Subsystem init flags (SDL_InitFlags)
+/// Audio subsystem initialization flag.
 + value INIT_AUDIO (0x00000010)
+/// Video subsystem initialization flag (implies events).
 + value INIT_VIDEO (0x00000020)
+/// Joystick subsystem initialization flag (implies events).
 + value INIT_JOYSTICK (0x00000200)
+/// Haptic (force feedback) subsystem initialization flag.
 + value INIT_HAPTIC (0x00001000)
+/// Gamepad subsystem initialization flag (implies joystick).
 + value INIT_GAMEPAD (0x00002000)
+/// Events subsystem initialization flag.
 + value INIT_EVENTS (0x00004000)
+/// Sensor subsystem initialization flag.
 + value INIT_SENSOR (0x00008000)
+/// Camera subsystem initialization flag.
 + value INIT_CAMERA (0x00010000)
 
 // Window flags (SDL_WindowFlags = u64)
+/// Window is in fullscreen mode.
 + value WINDOW_FULLSCREEN (0x0000000000000001)
+/// Window usable with an OpenGL context.
 + value WINDOW_OPENGL (0x0000000000000002)
+/// Window is occluded.
 + value WINDOW_OCCLUDED (0x0000000000000004)
+/// Window is neither mapped onto the desktop nor shown in the taskbar/dock.
 + value WINDOW_HIDDEN (0x0000000000000008)
+/// No window decoration.
 + value WINDOW_BORDERLESS (0x0000000000000010)
+/// Window can be resized.
 + value WINDOW_RESIZABLE (0x0000000000000020)
+/// Window is minimized.
 + value WINDOW_MINIMIZED (0x0000000000000040)
+/// Window is maximized.
 + value WINDOW_MAXIMIZED (0x0000000000000080)
+/// Window has grabbed mouse input.
 + value WINDOW_MOUSE_GRABBED (0x0000000000000100)
+/// Window has input focus.
 + value WINDOW_INPUT_FOCUS (0x0000000000000200)
+/// Window has mouse focus.
 + value WINDOW_MOUSE_FOCUS (0x0000000000000400)
+/// Window uses high pixel density back buffer if possible.
 + value WINDOW_HIGH_PIXEL_DENSITY (0x0000000000002000)
+/// Window should always be above others.
 + value WINDOW_ALWAYS_ON_TOP (0x0000000000010000)
+/// Window should be treated as a utility window.
 + value WINDOW_UTILITY (0x0000000000020000)
+/// Window should be treated as a tooltip.
 + value WINDOW_TOOLTIP (0x0000000000040000)
+/// Window should be treated as a popup menu.
 + value WINDOW_POPUP_MENU (0x0000000000080000)
+/// Window usable with a Vulkan surface.
 + value WINDOW_VULKAN (0x0000000010000000)
+/// Window usable with a Metal view.
 + value WINDOW_METAL (0x0000000020000000)
+/// Window has a transparent framebuffer.
 + value WINDOW_TRANSPARENT (0x0000000040000000)
 
+/// Let the window manager choose the window position.
 + value WINDOWPOS_UNDEFINED (0x1fff0000)
+/// Center the window on the display.
 + value WINDOWPOS_CENTERED (0x2fff0000)
 
 // Pixel formats (little-endian RGBA32 = ABGR8888 = bytes [R, G, B, A])
+/// 32-bit RGBA pixel format in byte order `[R, G, B, A]` (little-endian alias of `PIXELFORMAT_ABGR8888`).
 + value PIXELFORMAT_RGBA32 (0x16762004)
+/// 32-bit ABGR8888 packed pixel format.
 + value PIXELFORMAT_ABGR8888 (0x16762004)
+/// 32-bit RGBA8888 packed pixel format.
 + value PIXELFORMAT_RGBA8888 (0x16462004)
+/// 32-bit ARGB8888 packed pixel format.
 + value PIXELFORMAT_ARGB8888 (0x16362004)
+/// 32-bit BGRA8888 packed pixel format.
 + value PIXELFORMAT_BGRA8888 (0x16862004)
+/// 24-bit RGB pixel format in byte order `[R, G, B]`.
 + value PIXELFORMAT_RGB24 (0x17101803)
 
-// Texture access
+/// Access pattern for an SDL3 texture.
 + enum TextureAccess : i32 {
     static_ (0)
     streaming (1)
@@ -50,27 +85,39 @@
 }
 
 // Blend modes
+/// No blending: `dstRGBA = srcRGBA`.
 + value BLENDMODE_NONE (0x00000000)
+/// Alpha blending: `dstRGB = (srcRGB * srcA) + (dstRGB * (1 - srcA))`.
 + value BLENDMODE_BLEND (0x00000001)
+/// Additive blending: `dstRGB = (srcRGB * srcA) + dstRGB`.
 + value BLENDMODE_ADD (0x00000002)
+/// Color modulate: `dstRGB = srcRGB * dstRGB`.
 + value BLENDMODE_MOD (0x00000004)
+/// Color multiply: `dstRGB = (srcRGB * dstRGB) + (dstRGB * (1 - srcA))`.
 + value BLENDMODE_MUL (0x00000008)
+/// Premultiplied alpha blending.
 + value BLENDMODE_BLEND_PREMULTIPLIED (0x00000010)
 
-// Scale modes
+// Renderer VSync modes
+/// Disable vertical sync.
++ value RENDERER_VSYNC_DISABLED (0)
+/// Enable adaptive vertical sync (fall back to immediate presentation on late frames).
++ value RENDERER_VSYNC_ADAPTIVE (-1)
+
+/// Texture sampling / scaling filter mode.
 + enum ScaleMode : i32 {
     nearest (0)
     linear (1)
 }
 
-// Flip modes
+/// Texture flip orientation flags for `Renderer.render_texture_rotated`.
 + enum FlipMode : i32 {
     none (0)
     horizontal (1)
     vertical (2)
 }
 
-// Logical presentation modes
+/// How logical presentation maps a virtual canvas onto the physical renderer output.
 + enum LogicalPresentation : i32 {
     disabled (0)
     stretch (1)
@@ -79,7 +126,7 @@
     integer_scale (4)
 }
 
-// System cursors
+/// Standard OS cursor shapes.
 + enum SystemCursor : i32 {
     default_ (0)
     text (1)
@@ -95,115 +142,743 @@
     pointer (11)
 }
 
+/// OS color scheme preference returned by `get_system_theme()`.
++ enum SystemTheme : i32 {
+    unknown (0)
+    light (1)
+    dark (2)
+}
+
+/// Window attention-flash operation for `Window.flash()`.
++ enum FlashOperation : i32 {
+    cancel (0)
+    briefly (1)
+    until_focused (2)
+}
+
+/// Result returned from a `Window.set_hit_test()` callback for custom borderless windows.
++ enum HitTestResult : i32 {
+    normal (0)
+    draggable (1)
+    resize_top_left (2)
+    resize_top (3)
+    resize_top_right (4)
+    resize_right (5)
+    resize_bottom_right (6)
+    resize_bottom (7)
+    resize_bottom_left (8)
+    resize_left (9)
+}
+
 // Message box flags
+/// Error dialog icon.
 + value MESSAGEBOX_ERROR (0x00000010)
+/// Warning dialog icon.
 + value MESSAGEBOX_WARNING (0x00000020)
+/// Informational dialog icon.
 + value MESSAGEBOX_INFORMATION (0x00000040)
 
 // Mouse buttons & wheel direction
+/// Left mouse button index.
 + value BUTTON_LEFT (1)
+/// Middle mouse button index.
 + value BUTTON_MIDDLE (2)
+/// Right mouse button index.
 + value BUTTON_RIGHT (3)
+/// Extra mouse button 1 (typically "Back").
 + value BUTTON_X1 (4)
+/// Extra mouse button 2 (typically "Forward").
 + value BUTTON_X2 (5)
 
+/// Bitmask for `BUTTON_LEFT` in mouse state bitfields.
 + value BUTTON_LMASK (1)
+/// Bitmask for `BUTTON_MIDDLE` in mouse state bitfields.
 + value BUTTON_MMASK (2)
+/// Bitmask for `BUTTON_RIGHT` in mouse state bitfields.
 + value BUTTON_RMASK (4)
+/// Bitmask for `BUTTON_X1` in mouse state bitfields.
++ value BUTTON_X1MASK (8)
+/// Bitmask for `BUTTON_X2` in mouse state bitfields.
++ value BUTTON_X2MASK (16)
 
+/// Normal mouse wheel scroll direction.
 + value MOUSEWHEEL_NORMAL (0)
+/// Flipped ("natural") mouse wheel scroll direction; multiply `x`/`y` by `-1` to normalize.
 + value MOUSEWHEEL_FLIPPED (1)
 
 // Key modifiers (SDL_Keymod = u16)
+/// No modifier keys pressed.
 + value KMOD_NONE (0x0000)
+/// Left Shift modifier.
 + value KMOD_LSHIFT (0x0001)
+/// Right Shift modifier.
 + value KMOD_RSHIFT (0x0002)
+/// Left Control modifier.
 + value KMOD_LCTRL (0x0040)
+/// Right Control modifier.
 + value KMOD_RCTRL (0x0080)
+/// Left Alt modifier.
 + value KMOD_LALT (0x0100)
+/// Right Alt modifier.
 + value KMOD_RALT (0x0200)
+/// Left GUI (Super/Command/Win) modifier.
 + value KMOD_LGUI (0x0400)
+/// Right GUI (Super/Command/Win) modifier.
 + value KMOD_RGUI (0x0800)
+/// Num Lock active.
++ value KMOD_NUM (0x1000)
+/// Caps Lock active.
++ value KMOD_CAPS (0x2000)
+/// AltGr / Mode modifier.
++ value KMOD_MODE (0x4000)
+/// Scroll Lock active.
++ value KMOD_SCROLL (0x8000)
+/// Either Shift key.
 + value KMOD_SHIFT (0x0003)
+/// Either Control key.
 + value KMOD_CTRL (0x00c0)
+/// Either Alt key.
 + value KMOD_ALT (0x0300)
+/// Either GUI key.
 + value KMOD_GUI (0x0c00)
 
 // Event types (SDL_EventType = u32)
+/// User-requested application quit.
 + value EVENT_QUIT (0x100)
-+ value EVENT_WINDOW_SHOWN (0x202)
-+ value EVENT_WINDOW_HIDDEN (0x203)
-+ value EVENT_WINDOW_EXPOSED (0x204)
-+ value EVENT_WINDOW_MOVED (0x205)
-+ value EVENT_WINDOW_RESIZED (0x206)
-+ value EVENT_WINDOW_PIXEL_SIZE_CHANGED (0x207)
-+ value EVENT_WINDOW_MINIMIZED (0x209)
-+ value EVENT_WINDOW_MAXIMIZED (0x20a)
-+ value EVENT_WINDOW_RESTORED (0x20b)
-+ value EVENT_WINDOW_MOUSE_ENTER (0x20c)
-+ value EVENT_WINDOW_MOUSE_LEAVE (0x20d)
-+ value EVENT_WINDOW_FOCUS_GAINED (0x20e)
-+ value EVENT_WINDOW_FOCUS_LOST (0x20f)
-+ value EVENT_WINDOW_CLOSE_REQUESTED (0x210)
-+ value EVENT_WINDOW_DISPLAY_SCALE_CHANGED (0x214)
-+ value EVENT_KEY_DOWN (0x300)
-+ value EVENT_KEY_UP (0x301)
-+ value EVENT_TEXT_EDITING (0x302)
-+ value EVENT_TEXT_INPUT (0x303)
-+ value EVENT_MOUSE_MOTION (0x400)
-+ value EVENT_MOUSE_BUTTON_DOWN (0x401)
-+ value EVENT_MOUSE_BUTTON_UP (0x402)
-+ value EVENT_MOUSE_WHEEL (0x403)
-+ value EVENT_DROP_FILE (0x1000)
-+ value EVENT_DROP_TEXT (0x1001)
-+ value EVENT_DROP_BEGIN (0x1002)
-+ value EVENT_DROP_COMPLETE (0x1003)
+/// The OS color scheme (light/dark theme) changed.
++ value EVENT_SYSTEM_THEME_CHANGED (0x108)
 
-// Common keycodes (SDL_Keycode = u32)
+/// Display orientation changed (`DisplayEvent`).
++ value EVENT_DISPLAY_ORIENTATION (0x151)
+/// Display was connected (`DisplayEvent`).
++ value EVENT_DISPLAY_ADDED (0x152)
+/// Display was disconnected (`DisplayEvent`).
++ value EVENT_DISPLAY_REMOVED (0x153)
+/// Display position changed (`DisplayEvent`).
++ value EVENT_DISPLAY_MOVED (0x154)
+/// Display desktop mode changed (`DisplayEvent`).
++ value EVENT_DISPLAY_DESKTOP_MODE_CHANGED (0x155)
+/// Display current mode changed (`DisplayEvent`).
++ value EVENT_DISPLAY_CURRENT_MODE_CHANGED (0x156)
+/// Display content scale changed (`DisplayEvent`).
++ value EVENT_DISPLAY_CONTENT_SCALE_CHANGED (0x157)
+/// Display usable bounds changed (`DisplayEvent`).
++ value EVENT_DISPLAY_USABLE_BOUNDS_CHANGED (0x158)
+
+/// Window has been shown.
++ value EVENT_WINDOW_SHOWN (0x202)
+/// Window has been hidden.
++ value EVENT_WINDOW_HIDDEN (0x203)
+/// Window should be redrawn.
++ value EVENT_WINDOW_EXPOSED (0x204)
+/// Window moved to `(data1, data2)` in screen coordinates.
++ value EVENT_WINDOW_MOVED (0x205)
+/// Window resized to `(data1, data2)` in logical screen coordinates.
++ value EVENT_WINDOW_RESIZED (0x206)
+/// Window pixel size changed to `(data1, data2)` in physical pixels.
++ value EVENT_WINDOW_PIXEL_SIZE_CHANGED (0x207)
+/// Window has been minimized.
++ value EVENT_WINDOW_MINIMIZED (0x209)
+/// Window has been maximized.
++ value EVENT_WINDOW_MAXIMIZED (0x20a)
+/// Window has been restored.
++ value EVENT_WINDOW_RESTORED (0x20b)
+/// Mouse entered the window.
++ value EVENT_WINDOW_MOUSE_ENTER (0x20c)
+/// Mouse left the window.
++ value EVENT_WINDOW_MOUSE_LEAVE (0x20d)
+/// Window gained keyboard focus.
++ value EVENT_WINDOW_FOCUS_GAINED (0x20e)
+/// Window lost keyboard focus.
++ value EVENT_WINDOW_FOCUS_LOST (0x20f)
+/// Window manager requested that the window close.
++ value EVENT_WINDOW_CLOSE_REQUESTED (0x210)
+/// Window moved to display `data1`.
++ value EVENT_WINDOW_DISPLAY_CHANGED (0x213)
+/// Window display scale changed.
++ value EVENT_WINDOW_DISPLAY_SCALE_CHANGED (0x214)
+/// Window safe area changed.
++ value EVENT_WINDOW_SAFE_AREA_CHANGED (0x215)
+/// Window became occluded.
++ value EVENT_WINDOW_OCCLUDED (0x216)
+/// Window entered fullscreen mode.
++ value EVENT_WINDOW_ENTER_FULLSCREEN (0x217)
+/// Window left fullscreen mode.
++ value EVENT_WINDOW_LEAVE_FULLSCREEN (0x218)
+/// Window has been destroyed.
++ value EVENT_WINDOW_DESTROYED (0x219)
+
+/// Key pressed (`KeyboardEvent`).
++ value EVENT_KEY_DOWN (0x300)
+/// Key released (`KeyboardEvent`).
++ value EVENT_KEY_UP (0x301)
+/// IME text composition update (`TextEditingEvent`).
++ value EVENT_TEXT_EDITING (0x302)
+/// UTF-8 text input (`TextInputEvent`).
++ value EVENT_TEXT_INPUT (0x303)
+
+/// Mouse moved (`MouseMotionEvent`).
++ value EVENT_MOUSE_MOTION (0x400)
+/// Mouse button pressed (`MouseButtonEvent`).
++ value EVENT_MOUSE_BUTTON_DOWN (0x401)
+/// Mouse button released (`MouseButtonEvent`).
++ value EVENT_MOUSE_BUTTON_UP (0x402)
+/// Mouse wheel scrolled (`MouseWheelEvent`).
++ value EVENT_MOUSE_WHEEL (0x403)
+
+/// Gamepad axis moved (`GamepadAxisEvent`).
++ value EVENT_GAMEPAD_AXIS_MOTION (0x650)
+/// Gamepad button pressed (`GamepadButtonEvent`).
++ value EVENT_GAMEPAD_BUTTON_DOWN (0x651)
+/// Gamepad button released (`GamepadButtonEvent`).
++ value EVENT_GAMEPAD_BUTTON_UP (0x652)
+/// Gamepad connected (`GamepadDeviceEvent`).
++ value EVENT_GAMEPAD_ADDED (0x653)
+/// Gamepad disconnected (`GamepadDeviceEvent`).
++ value EVENT_GAMEPAD_REMOVED (0x654)
+/// Gamepad mapping updated (`GamepadDeviceEvent`).
++ value EVENT_GAMEPAD_REMAPPED (0x655)
+/// Gamepad state update completed (`GamepadDeviceEvent`).
++ value EVENT_GAMEPAD_UPDATE_COMPLETE (0x65a)
+/// Gamepad Steam handle updated (`GamepadDeviceEvent`).
++ value EVENT_GAMEPAD_STEAM_HANDLE_UPDATED (0x65b)
+
+/// Clipboard contents changed.
++ value EVENT_CLIPBOARD_UPDATE (0x900)
+
+/// Drag-and-drop file path (`DropEvent`).
++ value EVENT_DROP_FILE (0x1000)
+/// Drag-and-drop plain text (`DropEvent`).
++ value EVENT_DROP_TEXT (0x1001)
+/// Drag-and-drop sequence started (`DropEvent`).
++ value EVENT_DROP_BEGIN (0x1002)
+/// Drag-and-drop sequence completed (`DropEvent`).
++ value EVENT_DROP_COMPLETE (0x1003)
+/// Drag-and-drop cursor position update (`DropEvent`).
++ value EVENT_DROP_POSITION (0x1004)
+
+/// Audio device added (`AudioDeviceEvent`).
++ value EVENT_AUDIO_DEVICE_ADDED (0x1100)
+/// Audio device removed (`AudioDeviceEvent`).
++ value EVENT_AUDIO_DEVICE_REMOVED (0x1101)
+/// Audio device format changed (`AudioDeviceEvent`).
++ value EVENT_AUDIO_DEVICE_FORMAT_CHANGED (0x1102)
+
+/// First event type reserved for user-defined events registered via `register_events()`.
++ value EVENT_USER (0x8000)
+/// Upper bound (exclusive) for user-defined event types.
++ value EVENT_LAST (0xffff)
+
+// Keycodes (SDL_Keycode = u32)
+/// Unknown keycode.
++ value SDLK_UNKNOWN (0x00)
+/// Backspace key.
 + value SDLK_BACKSPACE (0x08)
+/// Tab key.
 + value SDLK_TAB (0x09)
+/// Return / Enter key.
 + value SDLK_RETURN (0x0d)
+/// Escape key.
 + value SDLK_ESCAPE (0x1b)
+/// Spacebar key.
 + value SDLK_SPACE (0x20)
+/// Apostrophe `'` key.
 + value SDLK_APOSTROPHE (0x27)
+/// Comma `,` key.
 + value SDLK_COMMA (0x2c)
+/// Minus `-` key.
 + value SDLK_MINUS (0x2d)
+/// Period `.` key.
 + value SDLK_PERIOD (0x2e)
+/// Slash `/` key.
 + value SDLK_SLASH (0x2f)
+/// Digit `0` key.
 + value SDLK_0 (0x30)
+/// Digit `1` key.
++ value SDLK_1 (0x31)
+/// Digit `2` key.
++ value SDLK_2 (0x32)
+/// Digit `3` key.
++ value SDLK_3 (0x33)
+/// Digit `4` key.
++ value SDLK_4 (0x34)
+/// Digit `5` key.
++ value SDLK_5 (0x35)
+/// Digit `6` key.
++ value SDLK_6 (0x36)
+/// Digit `7` key.
++ value SDLK_7 (0x37)
+/// Digit `8` key.
++ value SDLK_8 (0x38)
+/// Digit `9` key.
 + value SDLK_9 (0x39)
+/// Semicolon `;` key.
 + value SDLK_SEMICOLON (0x3b)
+/// Equals `=` key.
 + value SDLK_EQUALS (0x3d)
+/// Left bracket `[` key.
 + value SDLK_LEFTBRACKET (0x5b)
+/// Backslash `\` key.
 + value SDLK_BACKSLASH (0x5c)
+/// Right bracket `]` key.
 + value SDLK_RIGHTBRACKET (0x5d)
+/// Grave / backtick `` ` `` key.
 + value SDLK_GRAVE (0x60)
+/// Letter `A` key.
 + value SDLK_A (0x61)
+/// Letter `B` key.
++ value SDLK_B (0x62)
+/// Letter `C` key.
++ value SDLK_C (0x63)
+/// Letter `D` key.
++ value SDLK_D (0x64)
+/// Letter `E` key.
++ value SDLK_E (0x65)
+/// Letter `F` key.
++ value SDLK_F (0x66)
+/// Letter `G` key.
++ value SDLK_G (0x67)
+/// Letter `H` key.
++ value SDLK_H (0x68)
+/// Letter `I` key.
++ value SDLK_I (0x69)
+/// Letter `J` key.
++ value SDLK_J (0x6a)
+/// Letter `K` key.
++ value SDLK_K (0x6b)
+/// Letter `L` key.
++ value SDLK_L (0x6c)
+/// Letter `M` key.
++ value SDLK_M (0x6d)
+/// Letter `N` key.
++ value SDLK_N (0x6e)
+/// Letter `O` key.
++ value SDLK_O (0x6f)
+/// Letter `P` key.
++ value SDLK_P (0x70)
+/// Letter `Q` key.
++ value SDLK_Q (0x71)
+/// Letter `R` key.
++ value SDLK_R (0x72)
+/// Letter `S` key.
++ value SDLK_S (0x73)
+/// Letter `T` key.
++ value SDLK_T (0x74)
+/// Letter `U` key.
++ value SDLK_U (0x75)
+/// Letter `V` key.
++ value SDLK_V (0x76)
+/// Letter `W` key.
++ value SDLK_W (0x77)
+/// Letter `X` key.
++ value SDLK_X (0x78)
+/// Letter `Y` key.
++ value SDLK_Y (0x79)
+/// Letter `Z` key.
 + value SDLK_Z (0x7a)
+/// Delete key.
 + value SDLK_DELETE (0x7f)
+/// Caps Lock key.
++ value SDLK_CAPSLOCK (0x40000039)
+/// Function key F1.
 + value SDLK_F1 (0x4000003a)
+/// Function key F2.
++ value SDLK_F2 (0x4000003b)
+/// Function key F3.
++ value SDLK_F3 (0x4000003c)
+/// Function key F4.
++ value SDLK_F4 (0x4000003d)
+/// Function key F5.
++ value SDLK_F5 (0x4000003e)
+/// Function key F6.
++ value SDLK_F6 (0x4000003f)
+/// Function key F7.
++ value SDLK_F7 (0x40000040)
+/// Function key F8.
++ value SDLK_F8 (0x40000041)
+/// Function key F9.
++ value SDLK_F9 (0x40000042)
+/// Function key F10.
++ value SDLK_F10 (0x40000043)
+/// Function key F11.
++ value SDLK_F11 (0x40000044)
+/// Function key F12.
 + value SDLK_F12 (0x40000045)
+/// Print Screen key.
++ value SDLK_PRINTSCREEN (0x40000046)
+/// Scroll Lock key.
++ value SDLK_SCROLLLOCK (0x40000047)
+/// Pause / Break key.
++ value SDLK_PAUSE (0x40000048)
+/// Insert key.
 + value SDLK_INSERT (0x40000049)
+/// Home key.
 + value SDLK_HOME (0x4000004a)
+/// Page Up key.
 + value SDLK_PAGEUP (0x4000004b)
+/// End key.
 + value SDLK_END (0x4000004d)
+/// Page Down key.
 + value SDLK_PAGEDOWN (0x4000004e)
+/// Right arrow key.
 + value SDLK_RIGHT (0x4000004f)
+/// Left arrow key.
 + value SDLK_LEFT (0x40000050)
+/// Down arrow key.
 + value SDLK_DOWN (0x40000051)
+/// Up arrow key.
 + value SDLK_UP (0x40000052)
+/// Num Lock / Clear key.
++ value SDLK_NUMLOCKCLEAR (0x40000053)
+/// Keypad `/` key.
++ value SDLK_KP_DIVIDE (0x40000054)
+/// Keypad `*` key.
++ value SDLK_KP_MULTIPLY (0x40000055)
+/// Keypad `-` key.
++ value SDLK_KP_MINUS (0x40000056)
+/// Keypad `+` key.
++ value SDLK_KP_PLUS (0x40000057)
+/// Keypad Enter key.
 + value SDLK_KP_ENTER (0x40000058)
+/// Keypad `1` key.
++ value SDLK_KP_1 (0x40000059)
+/// Keypad `2` key.
++ value SDLK_KP_2 (0x4000005a)
+/// Keypad `3` key.
++ value SDLK_KP_3 (0x4000005b)
+/// Keypad `4` key.
++ value SDLK_KP_4 (0x4000005c)
+/// Keypad `5` key.
++ value SDLK_KP_5 (0x4000005d)
+/// Keypad `6` key.
++ value SDLK_KP_6 (0x4000005e)
+/// Keypad `7` key.
++ value SDLK_KP_7 (0x4000005f)
+/// Keypad `8` key.
++ value SDLK_KP_8 (0x40000060)
+/// Keypad `9` key.
++ value SDLK_KP_9 (0x40000061)
+/// Keypad `0` key.
++ value SDLK_KP_0 (0x40000062)
+/// Keypad `.` key.
++ value SDLK_KP_PERIOD (0x40000063)
+/// Keypad `=` key.
++ value SDLK_KP_EQUALS (0x40000067)
+/// Left Control key.
 + value SDLK_LCTRL (0x400000e0)
+/// Left Shift key.
 + value SDLK_LSHIFT (0x400000e1)
+/// Left Alt key.
 + value SDLK_LALT (0x400000e2)
+/// Left GUI (Super/Command/Win) key.
 + value SDLK_LGUI (0x400000e3)
+/// Right Control key.
 + value SDLK_RCTRL (0x400000e4)
+/// Right Shift key.
 + value SDLK_RSHIFT (0x400000e5)
+/// Right Alt key.
 + value SDLK_RALT (0x400000e6)
+/// Right GUI (Super/Command/Win) key.
 + value SDLK_RGUI (0x400000e7)
 
+// Scancodes (SDL_Scancode = u32, USB HID physical key positions)
+/// Unknown scancode.
++ value SCANCODE_UNKNOWN (0)
+/// Physical `A` key.
++ value SCANCODE_A (4)
+/// Physical `B` key.
++ value SCANCODE_B (5)
+/// Physical `C` key.
++ value SCANCODE_C (6)
+/// Physical `D` key.
++ value SCANCODE_D (7)
+/// Physical `E` key.
++ value SCANCODE_E (8)
+/// Physical `F` key.
++ value SCANCODE_F (9)
+/// Physical `G` key.
++ value SCANCODE_G (10)
+/// Physical `H` key.
++ value SCANCODE_H (11)
+/// Physical `I` key.
++ value SCANCODE_I (12)
+/// Physical `J` key.
++ value SCANCODE_J (13)
+/// Physical `K` key.
++ value SCANCODE_K (14)
+/// Physical `L` key.
++ value SCANCODE_L (15)
+/// Physical `M` key.
++ value SCANCODE_M (16)
+/// Physical `N` key.
++ value SCANCODE_N (17)
+/// Physical `O` key.
++ value SCANCODE_O (18)
+/// Physical `P` key.
++ value SCANCODE_P (19)
+/// Physical `Q` key.
++ value SCANCODE_Q (20)
+/// Physical `R` key.
++ value SCANCODE_R (21)
+/// Physical `S` key.
++ value SCANCODE_S (22)
+/// Physical `T` key.
++ value SCANCODE_T (23)
+/// Physical `U` key.
++ value SCANCODE_U (24)
+/// Physical `V` key.
++ value SCANCODE_V (25)
+/// Physical `W` key.
++ value SCANCODE_W (26)
+/// Physical `X` key.
++ value SCANCODE_X (27)
+/// Physical `Y` key.
++ value SCANCODE_Y (28)
+/// Physical `Z` key.
++ value SCANCODE_Z (29)
+/// Physical `1` key.
++ value SCANCODE_1 (30)
+/// Physical `2` key.
++ value SCANCODE_2 (31)
+/// Physical `3` key.
++ value SCANCODE_3 (32)
+/// Physical `4` key.
++ value SCANCODE_4 (33)
+/// Physical `5` key.
++ value SCANCODE_5 (34)
+/// Physical `6` key.
++ value SCANCODE_6 (35)
+/// Physical `7` key.
++ value SCANCODE_7 (36)
+/// Physical `8` key.
++ value SCANCODE_8 (37)
+/// Physical `9` key.
++ value SCANCODE_9 (38)
+/// Physical `0` key.
++ value SCANCODE_0 (39)
+/// Physical Return / Enter key.
++ value SCANCODE_RETURN (40)
+/// Physical Escape key.
++ value SCANCODE_ESCAPE (41)
+/// Physical Backspace key.
++ value SCANCODE_BACKSPACE (42)
+/// Physical Tab key.
++ value SCANCODE_TAB (43)
+/// Physical Spacebar key.
++ value SCANCODE_SPACE (44)
+/// Physical Minus key.
++ value SCANCODE_MINUS (45)
+/// Physical Equals key.
++ value SCANCODE_EQUALS (46)
+/// Physical Left Bracket key.
++ value SCANCODE_LEFTBRACKET (47)
+/// Physical Right Bracket key.
++ value SCANCODE_RIGHTBRACKET (48)
+/// Physical Backslash key.
++ value SCANCODE_BACKSLASH (49)
+/// Physical Semicolon key.
++ value SCANCODE_SEMICOLON (51)
+/// Physical Apostrophe key.
++ value SCANCODE_APOSTROPHE (52)
+/// Physical Grave / Backtick key.
++ value SCANCODE_GRAVE (53)
+/// Physical Comma key.
++ value SCANCODE_COMMA (54)
+/// Physical Period key.
++ value SCANCODE_PERIOD (55)
+/// Physical Slash key.
++ value SCANCODE_SLASH (56)
+/// Physical Caps Lock key.
++ value SCANCODE_CAPSLOCK (57)
+/// Physical F1 key.
++ value SCANCODE_F1 (58)
+/// Physical F2 key.
++ value SCANCODE_F2 (59)
+/// Physical F3 key.
++ value SCANCODE_F3 (60)
+/// Physical F4 key.
++ value SCANCODE_F4 (61)
+/// Physical F5 key.
++ value SCANCODE_F5 (62)
+/// Physical F6 key.
++ value SCANCODE_F6 (63)
+/// Physical F7 key.
++ value SCANCODE_F7 (64)
+/// Physical F8 key.
++ value SCANCODE_F8 (65)
+/// Physical F9 key.
++ value SCANCODE_F9 (66)
+/// Physical F10 key.
++ value SCANCODE_F10 (67)
+/// Physical F11 key.
++ value SCANCODE_F11 (68)
+/// Physical F12 key.
++ value SCANCODE_F12 (69)
+/// Physical Print Screen key.
++ value SCANCODE_PRINTSCREEN (70)
+/// Physical Scroll Lock key.
++ value SCANCODE_SCROLLLOCK (71)
+/// Physical Pause key.
++ value SCANCODE_PAUSE (72)
+/// Physical Insert key.
++ value SCANCODE_INSERT (73)
+/// Physical Home key.
++ value SCANCODE_HOME (74)
+/// Physical Page Up key.
++ value SCANCODE_PAGEUP (75)
+/// Physical Delete key.
++ value SCANCODE_DELETE (76)
+/// Physical End key.
++ value SCANCODE_END (77)
+/// Physical Page Down key.
++ value SCANCODE_PAGEDOWN (78)
+/// Physical Right Arrow key.
++ value SCANCODE_RIGHT (79)
+/// Physical Left Arrow key.
++ value SCANCODE_LEFT (80)
+/// Physical Down Arrow key.
++ value SCANCODE_DOWN (81)
+/// Physical Up Arrow key.
++ value SCANCODE_UP (82)
+/// Physical Num Lock / Clear key.
++ value SCANCODE_NUMLOCKCLEAR (83)
+/// Physical Keypad `/` key.
++ value SCANCODE_KP_DIVIDE (84)
+/// Physical Keypad `*` key.
++ value SCANCODE_KP_MULTIPLY (85)
+/// Physical Keypad `-` key.
++ value SCANCODE_KP_MINUS (86)
+/// Physical Keypad `+` key.
++ value SCANCODE_KP_PLUS (87)
+/// Physical Keypad Enter key.
++ value SCANCODE_KP_ENTER (88)
+/// Physical Keypad `1` key.
++ value SCANCODE_KP_1 (89)
+/// Physical Keypad `2` key.
++ value SCANCODE_KP_2 (90)
+/// Physical Keypad `3` key.
++ value SCANCODE_KP_3 (91)
+/// Physical Keypad `4` key.
++ value SCANCODE_KP_4 (92)
+/// Physical Keypad `5` key.
++ value SCANCODE_KP_5 (93)
+/// Physical Keypad `6` key.
++ value SCANCODE_KP_6 (94)
+/// Physical Keypad `7` key.
++ value SCANCODE_KP_7 (95)
+/// Physical Keypad `8` key.
++ value SCANCODE_KP_8 (96)
+/// Physical Keypad `9` key.
++ value SCANCODE_KP_9 (97)
+/// Physical Keypad `0` key.
++ value SCANCODE_KP_0 (98)
+/// Physical Keypad `.` key.
++ value SCANCODE_KP_PERIOD (99)
+/// Physical Keypad `=` key.
++ value SCANCODE_KP_EQUALS (103)
+/// Physical Left Control key.
++ value SCANCODE_LCTRL (224)
+/// Physical Left Shift key.
++ value SCANCODE_LSHIFT (225)
+/// Physical Left Alt key.
++ value SCANCODE_LALT (226)
+/// Physical Left GUI key.
++ value SCANCODE_LGUI (227)
+/// Physical Right Control key.
++ value SCANCODE_RCTRL (228)
+/// Physical Right Shift key.
++ value SCANCODE_RSHIFT (229)
+/// Physical Right Alt key.
++ value SCANCODE_RALT (230)
+/// Physical Right GUI key.
++ value SCANCODE_RGUI (231)
+/// Total number of defined SDL3 scancodes (array length for keyboard state).
++ value SCANCODE_COUNT (512)
+
 // Hints
+/// Hint selecting the video backend (e.g. `"dummy"`, `"wayland"`, `"x11"`).
 + value HINT_VIDEO_DRIVER ("SDL_VIDEO_DRIVER")
+/// Hint selecting the audio backend (e.g. `"dummy"`, `"pulseaudio"`, `"alsa"`).
++ value HINT_AUDIO_DRIVER ("SDL_AUDIO_DRIVER")
+/// Hint selecting the 2D renderer backend (e.g. `"software"`, `"vulkan"`, `"opengl"`).
 + value HINT_RENDER_DRIVER ("SDL_RENDER_DRIVER")
+/// Hint setting default renderer vertical sync.
 + value HINT_RENDER_VSYNC ("SDL_RENDER_VSYNC")
+/// Hint controlling X11 compositor bypass.
 + value HINT_VIDEO_X11_NET_WM_BYPASS_COMPOSITOR ("SDL_VIDEO_X11_NET_WM_BYPASS_COMPOSITOR")
+/// Hint setting Wayland libdecor usage.
++ value HINT_VIDEO_WAYLAND_ALLOW_LIBDECOR ("SDL_VIDEO_WAYLAND_ALLOW_LIBDECOR")
+/// Hint specifying the reverse-DNS application identifier (e.g. `"com.example.app"`).
++ value HINT_APP_ID ("SDL_APP_ID")
+/// Hint specifying the human-readable application name.
++ value HINT_APP_NAME ("SDL_APP_NAME")
+
+// System tray entry flags
+/// Clickable button tray menu entry.
++ value TRAYENTRY_BUTTON (0x00000001)
+/// Toggleable checkbox tray menu entry.
++ value TRAYENTRY_CHECKBOX (0x00000002)
+/// Submenu parent tray menu entry.
++ value TRAYENTRY_SUBMENU (0x00000004)
+/// Disabled (greyed-out) tray menu entry.
++ value TRAYENTRY_DISABLED (0x80000000)
+/// Checked state for a checkbox tray menu entry.
++ value TRAYENTRY_CHECKED (0x40000000)
+
+// Audio constants & formats
+/// Default system audio playback device ID.
++ value AUDIO_DEVICE_DEFAULT_PLAYBACK (0xffffffff)
+/// Default system audio recording device ID.
++ value AUDIO_DEVICE_DEFAULT_RECORDING (0xfffffffe)
+
+/// Unsigned 8-bit PCM audio sample format.
++ value AUDIO_U8 (0x0008)
+/// Signed 8-bit PCM audio sample format.
++ value AUDIO_S8 (0x8008)
+/// Signed 16-bit native-endian PCM audio sample format.
++ value AUDIO_S16 (0x8010)
+/// Signed 32-bit native-endian PCM audio sample format.
++ value AUDIO_S32 (0x8020)
+/// 32-bit native-endian IEEE float audio sample format.
++ value AUDIO_F32 (0x8120)
+
+/// Audio sample format for `AudioSpec`.
++ enum AudioFormat : u32 {
+    unsigned8 (0x0008)
+    signed8 (0x8008)
+    signed16 (0x8010)
+    signed32 (0x8020)
+    float32 (0x8120)
+}
+
+// Gamepad buttons & axes
+/// Standard SDL3 gamepad button identifiers (Xbox/PlayStation/Nintendo positional layout).
++ enum GamepadButton : i32 {
+    invalid (-1)
+    south (0)
+    east (1)
+    west (2)
+    north (3)
+    back (4)
+    guide (5)
+    start (6)
+    left_stick (7)
+    right_stick (8)
+    left_shoulder (9)
+    right_shoulder (10)
+    dpad_up (11)
+    dpad_down (12)
+    dpad_left (13)
+    dpad_right (14)
+}
+
+/// Standard SDL3 gamepad analog axes.
++ enum GamepadAxis : i32 {
+    invalid (-1)
+    left_x (0)
+    left_y (1)
+    right_x (2)
+    right_y (3)
+    left_trigger (4)
+    right_trigger (5)
+}

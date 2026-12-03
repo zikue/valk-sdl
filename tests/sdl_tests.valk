@@ -1,63 +1,7 @@
 use sdl
+use valk.fs
 
-test "sdl: version, drivers, and headless dummy video lifecycle" {
-    let ver = sdl.get_version()
-    assert(ver >= 3000000)
-
-    sdl.set_hint(sdl.HINT_VIDEO_DRIVER, "dummy")
-    sdl.init(sdl.INIT_VIDEO) ! {
-        assert(false)
-        return
-    }
-    defer { sdl.quit() }
-
-    assert(sdl.get_num_render_drivers() >= 1)
-
-    let win = sdl.Window.create("valk-sdl test", 320, 240, sdl.WINDOW_HIDDEN | sdl.WINDOW_RESIZABLE) ! {
-        assert(false)
-        return
-    }
-    defer { win.destroy() }
-
-    assert(win.title() == "valk-sdl test")
-    win.set_title("renamed")
-    assert(win.title() == "renamed")
-
-    let w, h = win.size()
-    assert(w == 320 && h == 240)
-
-    let ren = sdl.Renderer.create(win) ! {
-        assert(false)
-        return
-    }
-    defer { ren.destroy() }
-    assert(ren.name().length > 0)
-
-    let tex = ren.create_texture(sdl.PIXELFORMAT_RGBA32, .streaming, 64, 64) ! {
-        assert(false)
-        return
-    }
-    defer { tex.destroy() }
-
-    let pixels = [u8]{ 255 x (64 * 64 * 4) }
-    assert(tex.update(pixels, 64 * 4))
-    assert(ren.set_draw_color(16, 20, 28, 255))
-    assert(ren.clear())
-    assert(ren.render_texture(tex))
-    assert(ren.present())
-
-    // Dummy driver does not implement window icons; verify call is safe without crashing
-    let _ = win.set_icon_rgba(4, 4, [u8]{ 255 x (4 * 4 * 4) })
-
-    assert(ren.set_clip_rect(.{ x: 0, y: 0, w: 32, h: 32 }))
-    assert(ren.fill_rect(.{ x: 0, y: 0, w: 16, h: 16 }))
-    assert(ren.set_clip_rect(null))
-
-    let _ = sdl.poll_event()
-    assert(sdl.get_ticks() >= 0)
-}
-
-test "sdl: struct sizes match C ABI" {
+test "sdl: C ABI struct sizes match SDL3 3.4.x" {
     assert(size_of(sdl.Rect) == 16)
     assert(size_of(sdl.FRect) == 16)
     assert(size_of(sdl.Point) == 8)
@@ -66,4 +10,627 @@ test "sdl: struct sizes match C ABI" {
     assert(size_of(sdl.FColor) == 16)
     assert(size_of(sdl.Vertex) == 32)
     assert(size_of(sdl.Event) == 128)
+    assert(size_of(sdl.SurfaceHeader) == 32)
+    assert(size_of(sdl.DisplayMode) == 40)
+    assert(size_of(sdl.AudioSpec) == 12)
+    assert(size_of(sdl.DisplayEvent) == 32)
+    assert(size_of(sdl.WindowEvent) == 32)
+    assert(size_of(sdl.KeyboardEvent) == 40)
+    assert(size_of(sdl.MouseMotionEvent) == 48)
+    assert(size_of(sdl.MouseButtonEvent) == 40)
+    assert(size_of(sdl.MouseWheelEvent) == 56)
+    assert(size_of(sdl.TextInputEvent) == 32)
+    assert(size_of(sdl.TextEditingEvent) == 40)
+    assert(size_of(sdl.DropEvent) == 48)
+    assert(size_of(sdl.UserEvent) == 40)
+    assert(size_of(sdl.GamepadAxisEvent) == 32)
+    assert(size_of(sdl.GamepadButtonEvent) == 24)
+    assert(size_of(sdl.GamepadDeviceEvent) == 24)
+    assert(size_of(sdl.AudioDeviceEvent) == 24)
+}
+
+test "sdl: Color, FColor, Rect, and FRect value helpers" {
+    let c = sdl.Color.rgb(255, 128, 0)
+    assert(c.r == 255 && c.g == 128 && c.b == 0 && c.a == 255)
+    let ca = sdl.Color.rgba(10, 20, 30, 40)
+    assert(ca.r == 10 && ca.g == 20 && ca.b == 30 && ca.a == 40)
+
+    let fc = c.to_fcolor()
+    assert(fc.r > 0.99 && fc.r <= 1.0)
+    assert(fc.g > 0.49 && fc.g < 0.51)
+    assert(fc.b == 0.0 && fc.a == 1.0)
+
+    let fc2 = sdl.FColor.rgba(0.25, 0.5, 0.75, 0.5)
+    assert(fc2.r == 0.25 && fc2.a == 0.5)
+
+    let r = sdl.Rect{ x: 10, y: 20, w: 300, h: 200 }
+    let fr = r.to_frect()
+    assert(fr.x == 10.0 && fr.y == 20.0 && fr.w == 300.0 && fr.h == 200.0)
+    let r2 = fr.to_rect()
+    assert(r2.x == 10 && r2.y == 20 && r2.w == 300 && r2.h == 200)
+}
+
+test "sdl: hints, version, timers, and key names" {
+    let ver = sdl.get_version()
+    assert(ver >= 3000000)
+
+    assert(sdl.set_hint("VALK_SDL_TEST_HINT", "hello"))
+    let val = sdl.get_hint("VALK_SDL_TEST_HINT")
+    assert(isset(val) && val == "hello")
+    assert(!isset(sdl.get_hint("VALK_SDL_NONEXISTENT_HINT_12345")))
+
+    let t0 = sdl.get_ticks_ns()
+    let c0 = sdl.get_performance_counter()
+    assert(sdl.get_performance_frequency() > 0)
+    sdl.delay(1)
+    assert(sdl.get_ticks_ns() >= t0)
+    assert(sdl.get_performance_counter() >= c0)
+
+    assert(sdl.get_key_name(sdl.SDLK_A) == "A")
+    assert(sdl.get_key_name(sdl.SDLK_SPACE) == "Space")
+    assert(sdl.get_key_name(sdl.SDLK_F12) == "F12")
+    assert(sdl.SDLK_B == 0x62 && sdl.SDLK_Y == 0x79)
+    assert(sdl.SDLK_1 == 0x31 && sdl.SDLK_8 == 0x38)
+    assert(sdl.SDLK_F2 == 0x4000003b && sdl.SDLK_F11 == 0x40000044)
+    assert(sdl.SCANCODE_A == 4 && sdl.SCANCODE_SPACE == 44 && sdl.SCANCODE_COUNT == 512)
+}
+
+test "sdl: Event type-safety, constructors, register_events, and batch polling" {
+    sdl.set_hint(sdl.HINT_VIDEO_DRIVER, "dummy")
+    sdl.init(sdl.INIT_VIDEO) ! {
+        assert(false)
+        return
+    }
+    defer { sdl.quit() }
+
+    // Drain any startup events
+    let drain = [sdl.Event]{ sdl.Event{} x 32 }
+    while sdl.poll_events_into(drain) > 0 {}
+
+    // register_events rejects non-positive count
+    assert(sdl.register_events(0) == 0)
+    assert(sdl.register_events(-5) == 0)
+    let custom_base = sdl.register_events(2)
+    assert(custom_base >= sdl.EVENT_USER && custom_base < sdl.EVENT_LAST)
+
+    // Push quit + custom user events
+    assert(sdl.push_event(sdl.Event.quit()))
+    assert(sdl.push_event(sdl.Event.user(custom_base, 42, 1001, 2002, 7)))
+    assert(sdl.push_event(sdl.Event.user(custom_base + 1, -99)))
+
+    // Zero-copy poll_event_into
+    let ev = sdl.Event{}
+    assert(sdl.poll_event_into(&ev))
+    assert(ev.type == sdl.EVENT_QUIT)
+
+    // Type-mismatch safety: pointer-bearing accessors MUST NOT crash on non-matching event types
+    assert(!isset(ev.as_text()))
+    assert(!isset(ev.as_text_editing()))
+    assert(!isset(ev.as_drop()))
+    assert(!isset(ev.as_key()))
+    assert(!isset(ev.as_button()))
+    assert(!isset(ev.as_wheel()))
+    assert(!isset(ev.as_user()))
+    assert(ev.text().text == "")
+    assert(ev.text_editing().text == "")
+    assert(ev.drop().source == "" && ev.drop().data == "")
+
+    // Batch poll_events_into
+    let batch = [sdl.Event]{ sdl.Event{} x 8 }
+    let n = sdl.poll_events_into(batch)
+    assert(n == 2)
+    let u0 = batch[0].as_user()
+    assert(isset(u0) && u0.type == custom_base && u0.code == 42 && u0.data1 == 1001 && u0.data2 == 2002 && u0.window_id == 7)
+    let u1 = batch[1].as_user()
+    assert(isset(u1) && u1.type == custom_base + 1 && u1.code == -99)
+
+    // wait_event_timeout_into returns false when queue is empty
+    assert(!sdl.wait_event_timeout_into(&ev, 1))
+}
+
+test "sdl: headless video, window controls, displays, and input helpers" {
+    sdl.set_hint(sdl.HINT_VIDEO_DRIVER, "dummy")
+    sdl.init(sdl.INIT_VIDEO) ! {
+        assert(false)
+        return
+    }
+    defer { sdl.quit() }
+
+    assert(sdl.get_num_render_drivers() >= 1)
+    assert(sdl.get_render_driver(0).length > 0)
+    assert(sdl.get_render_driver(9999) == "")
+
+    // Displays & system theme
+    let displays = sdl.get_displays()
+    assert(displays.length >= 1)
+    let primary = sdl.get_primary_display()
+    assert(primary != 0)
+    assert(isset(sdl.get_display_bounds(primary)))
+    assert(isset(sdl.get_display_usable_bounds(primary)))
+    let mode = sdl.get_desktop_display_mode(primary)
+    assert(isset(mode) && mode.w > 0 && mode.h > 0)
+    let _ = sdl.get_display_name(primary)
+    let _ = sdl.get_display_content_scale(primary)
+    let _ = sdl.get_system_theme()
+
+    // Window + Renderer creation via create_with_renderer
+    let win, ren = sdl.Window.create_with_renderer("valk-sdl test", 320, 240, sdl.WINDOW_HIDDEN | sdl.WINDOW_RESIZABLE) ! {
+        assert(false)
+        return
+    }
+    defer { win.destroy() }
+    defer { ren.destroy() }
+
+    assert(win.is_valid && isset(win.raw_handle()))
+    assert(ren.is_valid && isset(ren.raw_handle()))
+    assert(win.title() == "valk-sdl test")
+    assert(win.set_title("renamed"))
+    assert(win.title() == "renamed")
+
+    let w, h = win.size()
+    assert(w == 320 && h == 240)
+    let pw, ph = win.size_in_pixels()
+    assert(pw > 0 && ph > 0)
+
+    // Window.from_id returns non-owning handle
+    let wid = win.id()
+    assert(wid != 0)
+    let lookup = sdl.Window.from_id(wid)
+    assert(isset(lookup) && lookup.id() == wid)
+    if isset(lookup) {
+        lookup.destroy()
+        assert(!lookup.is_valid)
+    }
+    // Original owned window is still valid after non-owning lookup.destroy()!
+    assert(win.is_valid && win.title() == "renamed")
+
+    // Hit-test callback install/remove + window controls
+    let _ = win.set_always_on_top(true)
+    let _ = win.set_always_on_top(false)
+    let _ = win.set_bordered(true)
+    let _ = win.set_mouse_grab(false)
+    let _ = win.set_keyboard_grab(false)
+    let _ = win.set_relative_mouse_mode(false)
+    let _ = win.relative_mouse_mode()
+    let _ = win.flash(.cancel)
+    let _ = win.set_hit_test(fn(pt: sdl.Point) sdl.HitTestResult {
+        if pt.y < 32 : return .draggable
+        return .normal
+    })
+    let _ = win.set_hit_test(null)
+
+    // Mouse, cursor, keyboard state helpers
+    sdl.pump_events()
+    let _, _, _ = sdl.get_mouse_state()
+    let _, _, _ = sdl.get_global_mouse_state()
+    let _, _, _ = sdl.get_relative_mouse_state()
+    let _ = sdl.get_mod_state()
+    let kb = sdl.get_keyboard_state()
+    assert(kb.length > 0)
+    assert(!sdl.is_scancode_pressed(sdl.SCANCODE_A))
+    assert(!sdl.is_scancode_pressed(999999))
+    win.warp_mouse(10.0, 10.0)
+    sdl.warp_mouse_in_window(win, 12.0, 12.0)
+    let _ = sdl.hide_cursor()
+    let _ = sdl.show_cursor()
+    let _ = sdl.cursor_visible()
+
+    // Cursor lifecycle + double-destroy safety (dummy driver may not support OS cursors)
+    let cur_opt: ?sdl.Cursor = sdl.Cursor.system(.pointer) !? null
+    if isset(cur_opt) {
+        assert(cur_opt.is_valid && isset(cur_opt.raw_handle()))
+        let _ = cur_opt.apply()
+        cur_opt.destroy()
+        cur_opt.destroy()
+        assert(!cur_opt.is_valid && !cur_opt.apply())
+    }
+}
+
+test "sdl: SdlError message and Tray/Dialog types" {
+    sdl.set_hint(sdl.HINT_VIDEO_DRIVER, "dummy")
+    sdl.init(sdl.INIT_VIDEO) ! {
+        assert(false)
+        return
+    }
+    defer { sdl.quit() }
+
+    let filter = sdl.DialogFileFilter{ name: "Images", pattern: "png;jpg" }
+    assert(filter.name == "Images" && filter.pattern == "png;jpg")
+
+    // Invalid renderer driver produces SdlError with non-empty message
+    let win = sdl.Window.create("err test", 64, 64, sdl.WINDOW_HIDDEN) ! {
+        assert(false)
+        return
+    }
+    defer { win.destroy() }
+
+    let _ = sdl.Renderer.create(win, "nonexistent_driver_xyz") ! {
+        assert(E.message.length > 0)
+        assert(E.to_string() == E.message)
+        return
+    }
+    assert(false)
+}
+
+test "sdl: Texture.update bounds checks, Window.set_icon_rgba overflow, Renderer.geometry index validation" {
+    sdl.set_hint(sdl.HINT_VIDEO_DRIVER, "dummy")
+    sdl.init(sdl.INIT_VIDEO) ! {
+        assert(false)
+        return
+    }
+    defer { sdl.quit() }
+
+    let win = sdl.Window.create("safety test", 160, 120, sdl.WINDOW_HIDDEN) ! {
+        assert(false)
+        return
+    }
+    defer { win.destroy() }
+
+    let ren = sdl.Renderer.create(win, "software") ! {
+        assert(false)
+        return
+    }
+    defer { ren.destroy() }
+
+    // Window.set_icon_rgba rejects invalid dimensions, overflow, and short buffers
+    let tiny = [u8]{ 255 x 16 }
+    assert(!win.set_icon_rgba(0, 4, tiny))
+    assert(!win.set_icon_rgba(-4, 4, tiny))
+    assert(!win.set_icon_rgba(4, -4, tiny))
+    // Overflow trap: 32768 * 32768 * 4 wraps in i32 to 0; MUST be rejected safely!
+    assert(!win.set_icon_rgba(32768, 32768, tiny))
+    assert(!win.set_icon_rgba(0x40000000, 1, tiny))
+    assert(!win.set_icon_rgba(4, 4, tiny))
+
+    let tex = ren.create_texture(sdl.PIXELFORMAT_RGBA32, .streaming, 16, 16) ! {
+        assert(false)
+        return
+    }
+    assert(tex.width == 16 && tex.height == 16 && tex.format == sdl.PIXELFORMAT_RGBA32)
+    let tw, th = tex.size()
+    assert(tw == 16.0 && th == 16.0)
+
+    let full = [u8]{ 255 x (16 * 16 * 4) }
+    let short_buf = [u8]{ 255 x 32 }
+
+    // Valid full update
+    assert(tex.update(full, 16 * 4))
+    // Valid sub-rect update
+    assert(tex.update(full, 16 * 4, .{ x: 4, y: 4, w: 8, h: 8 }))
+    // Empty rect is a safe no-op
+    assert(tex.update(short_buf, 16 * 4, .{ x: 0, y: 0, w: 0, h: 0 }))
+
+    // Rejected invalid calls
+    assert(!tex.update(full, 0))
+    assert(!tex.update(full, -64))
+    assert(!tex.update(full, 15 * 4)) // pitch < width * 4
+    assert(!tex.update(short_buf, 16 * 4)) // buffer too small for 16x16
+    assert(!tex.update(full, 16 * 4, .{ x: -1, y: 0, w: 4, h: 4 }))
+    assert(!tex.update(full, 16 * 4, .{ x: 0, y: -1, w: 4, h: 4 }))
+    assert(!tex.update(full, 16 * 4, .{ x: 0, y: 0, w: -2, h: 4 }))
+    assert(!tex.update(full, 16 * 4, .{ x: 14, y: 0, w: 4, h: 4 })) // x + w > 16
+    assert(!tex.update(full, 16 * 4, .{ x: 0, y: 14, w: 4, h: 4 })) // y + h > 16
+    assert(!tex.update(full, 16 * 4, .{ x: 0x7fffffff, y: 0, w: 1, h: 1 })) // i32 add overflow!
+
+    // Renderer.geometry index bounds validation
+    let verts = [sdl.Vertex]{
+        sdl.Vertex{ position: .{ x: 10, y: 10 }, color: sdl.FColor.rgb(1, 0, 0) },
+        sdl.Vertex{ position: .{ x: 50, y: 10 }, color: sdl.FColor.rgb(0, 1, 0) },
+        sdl.Vertex{ position: .{ x: 30, y: 50 }, color: sdl.FColor.rgb(0, 0, 1) }
+    }
+    let good_idx = [i32]{ 0, 1, 2 }
+    let neg_idx = [i32]{ 0, -1, 2 }
+    let oob_idx = [i32]{ 0, 1, 3 }
+    let empty_verts = [sdl.Vertex]{}
+
+    assert(ren.geometry(empty_verts))
+    assert(!ren.geometry(empty_verts, good_idx))
+    assert(ren.geometry(verts))
+    assert(ren.geometry(verts, good_idx))
+    assert(!ren.geometry(verts, neg_idx))
+    assert(!ren.geometry(verts, oob_idx))
+
+    // Double-destroy safety + post-destroy null-handle guards
+    tex.destroy()
+    tex.destroy()
+    assert(!tex.is_valid && !isset(tex.raw_handle()))
+    assert(!tex.update(full, 16 * 4))
+    assert(!tex.set_color_mod(1, 2, 3))
+    assert(!tex.set_alpha_mod(128))
+    assert(!ren.render_texture(tex))
+    assert(!ren.geometry(verts, good_idx, tex))
+
+    ren.destroy()
+    ren.destroy()
+    assert(!ren.is_valid && !ren.clear() && !ren.present())
+
+    win.destroy()
+    win.destroy()
+    assert(!win.is_valid && !win.set_icon_rgba(4, 4, full) && win.title() == "")
+}
+
+test "sdl: Texture.lock, render targets, batch drawing, rotated/tiled/9grid, and read_pixels_rgba_into" {
+    sdl.set_hint(sdl.HINT_VIDEO_DRIVER, "dummy")
+    sdl.init(sdl.INIT_VIDEO) ! {
+        assert(false)
+        return
+    }
+    defer { sdl.quit() }
+
+    let win = sdl.Window.create("render features", 64, 64, sdl.WINDOW_HIDDEN) ! {
+        assert(false)
+        return
+    }
+    defer { win.destroy() }
+
+    let ren = sdl.Renderer.create(win, "software") ! {
+        assert(false)
+        return
+    }
+    defer { ren.destroy() }
+
+    // Texture.lock zero-copy upload
+    let stream_tex = ren.create_texture(sdl.PIXELFORMAT_RGBA32, .streaming, 8, 8) ! {
+        assert(false)
+        return
+    }
+    defer { stream_tex.destroy() }
+
+    let lock = stream_tex.lock() ! {
+        assert(false)
+        return
+    }
+    assert(lock.is_locked && lock.width == 8 && lock.height == 8 && lock.pitch >= 32)
+    let lp = lock.pixels()
+    assert(lp.length == (lock.height * lock.pitch).to(uint))
+    // Paint solid green [0, 255, 0, 255]
+    let y: i32 = 0
+    while y < 8 {
+        let x: i32 = 0
+        while x < 8 {
+            let off = (y * lock.pitch + x * 4).to(uint)
+            lp[off] = 0
+            lp[off + 1] = 255
+            lp[off + 2] = 0
+            lp[off + 3] = 255
+            x++
+        }
+        y++
+    }
+    lock.unlock()
+    lock.unlock()
+    assert(!lock.is_locked && lock.pixels().length == 0)
+
+    // Color/alpha mod
+    assert(stream_tex.set_color_mod(200, 150, 100))
+    let mr, mg, mb = stream_tex.color_mod()
+    assert(mr == 200 && mg == 150 && mb == 100)
+    assert(stream_tex.set_alpha_mod(180))
+    assert(stream_tex.alpha_mod() == 180)
+    assert(stream_tex.set_color_mod(255, 255, 255))
+    assert(stream_tex.set_alpha_mod(255))
+
+    // Render target + clear + readback
+    let target = ren.create_texture(sdl.PIXELFORMAT_RGBA32, .target, 16, 16) ! {
+        assert(false)
+        return
+    }
+    defer { target.destroy() }
+
+    assert(!isset(ren.get_target()))
+    assert(ren.set_target(target))
+    let cur_target = ren.get_target()
+    assert(isset(cur_target) && cur_target.raw_handle() == target.raw_handle())
+
+    assert(ren.set_draw_color(250, 40, 20, 255))
+    assert(ren.clear())
+
+    // Viewport, clip rect, output size, coordinates_from_window, float color, batch drawing
+    let ow, oh = ren.get_output_size()
+    assert(ow == 16 && oh == 16)
+
+    assert(!isset(ren.get_clip_rect()))
+    assert(ren.set_clip_rect(.{ x: 2, y: 2, w: 12, h: 12 }))
+    let cr = ren.get_clip_rect()
+    assert(isset(cr) && cr.x == 2 && cr.y == 2 && cr.w == 12 && cr.h == 12)
+    assert(ren.set_clip_rect(null))
+    assert(!isset(ren.get_clip_rect()))
+
+    assert(ren.set_viewport(.{ x: 0, y: 0, w: 16, h: 16 }))
+    let vp = ren.get_viewport()
+    assert(vp.w == 16 && vp.h == 16)
+    assert(ren.set_viewport(null))
+
+    assert(ren.set_draw_color_float(0.0, 0.5, 1.0, 1.0))
+    let rects = [sdl.FRect]{ .{ x: 1, y: 1, w: 2, h: 2 }, .{ x: 4, y: 4, w: 2, h: 2 } }
+    let pts = [sdl.FPoint]{ .{ x: 0, y: 0 }, .{ x: 15, y: 15 } }
+    assert(ren.fill_rects(rects))
+    assert(ren.draw_rects(rects))
+    assert(ren.draw_lines(pts))
+    assert(ren.draw_points(pts))
+
+    // Rotated, tiled, and 9-grid texture rendering
+    assert(ren.render_texture_rotated(stream_tex, null, .{ x: 0, y: 0, w: 8, h: 8 }, 45.0, null, .horizontal))
+    assert(ren.render_texture_tiled(stream_tex, null, 1.0, .{ x: 0, y: 0, w: 16, h: 16 }))
+    assert(ren.render_texture_9grid(stream_tex, null, 2.0, 2.0, 2.0, 2.0, 1.0, .{ x: 0, y: 0, w: 16, h: 16 }))
+
+    // Repaint solid known color and verify read_pixels + read_pixels_rgba_into
+    assert(ren.set_draw_color(12, 34, 56, 255))
+    assert(ren.clear())
+    assert(ren.flush())
+
+    let surf = ren.read_pixels(.{ x: 0, y: 0, w: 4, h: 4 }) ! {
+        assert(false)
+        return
+    }
+    assert(surf.width == 4 && surf.height == 4)
+    surf.destroy()
+
+    let rgba_buf = [u8]{ 0 x (4 * 4 * 4) }
+    let rw, rh = ren.read_pixels_rgba_into(rgba_buf, .{ x: 0, y: 0, w: 4, h: 4 }) ! {
+        assert(false)
+        return
+    }
+    assert(rw == 4 && rh == 4)
+    assert(rgba_buf[0] == 12 && rgba_buf[1] == 34 && rgba_buf[2] == 56 && rgba_buf[3] == 255)
+
+    // Too-small output buffer throws SdlError cleanly
+    let tiny_out = [u8]{ 0 x 4 }
+    let rw2, rh2 = ren.read_pixels_rgba_into(tiny_out, .{ x: 0, y: 0, w: 4, h: 4 }) !? (-1, -1)
+    assert(rw2 == -1 && rh2 == -1)
+
+    let _, _ = ren.coordinates_from_window(10.0, 10.0)
+    assert(ren.set_target(null))
+    assert(!isset(ren.get_target()))
+}
+
+test "sdl: Surface creation, from_rgba, BMP roundtrip, convert, and create_texture_from_surface" {
+    sdl.set_hint(sdl.HINT_VIDEO_DRIVER, "dummy")
+    sdl.init(sdl.INIT_VIDEO) ! {
+        assert(false)
+        return
+    }
+    defer { sdl.quit() }
+
+    // Invalid surface dimensions fail with SdlError
+    let bad_surf: ?sdl.Surface = sdl.Surface.create(0, 10) !? null
+    assert(!isset(bad_surf))
+
+    let bad_rgba: ?sdl.Surface = sdl.Surface.from_rgba(32768, 32768, [u8]{ 0 x 16 }) !? null
+    assert(!isset(bad_rgba))
+
+    let src = [u8]{ 0 x (4 * 4 * 4) }
+    src[0] = 200
+    src[1] = 100
+    src[2] = 50
+    src[3] = 255
+    let surf = sdl.Surface.from_rgba(4, 4, src) ! {
+        assert(false)
+        return
+    }
+    defer { surf.destroy() }
+    assert(surf.width == 4 && surf.height == 4 && surf.format == sdl.PIXELFORMAT_RGBA32)
+
+    let copied = [u8]{ 0 x (4 * 4 * 4) }
+    let n = surf.copy_pixels_into(copied) ! {
+        assert(false)
+        return
+    }
+    assert(n == 64 && copied[0] == 200 && copied[1] == 100 && copied[2] == 50 && copied[3] == 255)
+
+    // Convert surface
+    let rgb = surf.convert(sdl.PIXELFORMAT_RGB24) ! {
+        assert(false)
+        return
+    }
+    assert(rgb.width == 4 && rgb.height == 4 && rgb.format == sdl.PIXELFORMAT_RGB24)
+    rgb.destroy()
+
+    // BMP save & load roundtrip
+    let bmp_path = "/tmp/valk_sdl_test_surface.bmp"
+    defer { fs.delete_file(bmp_path) ! {} }
+    assert(surf.save_bmp(bmp_path))
+    let loaded = sdl.Surface.load_bmp(bmp_path) ! {
+        assert(false)
+        return
+    }
+    assert(loaded.width == 4 && loaded.height == 4)
+    loaded.destroy()
+
+    // Create texture from surface
+    let win, ren = sdl.Window.create_with_renderer("surf tex", 32, 32, sdl.WINDOW_HIDDEN) ! {
+        assert(false)
+        return
+    }
+    defer { win.destroy() }
+    defer { ren.destroy() }
+
+    let tex = ren.create_texture_from_surface(surf) ! {
+        assert(false)
+        return
+    }
+    assert(tex.width == 4 && tex.height == 4)
+    tex.destroy()
+}
+
+test "sdl: clipboard text, rich MIME data, and primary selection" {
+    sdl.set_hint(sdl.HINT_VIDEO_DRIVER, "dummy")
+    sdl.init(sdl.INIT_VIDEO) ! {
+        assert(false)
+        return
+    }
+    defer { sdl.quit() }
+
+    assert(sdl.set_clipboard_text("hello valk-sdl"))
+    assert(sdl.has_clipboard_text())
+    assert(sdl.get_clipboard_text() == "hello valk-sdl")
+
+    // Rich clipboard data + buffer-reusing get_clipboard_data_into
+    let ok = sdl.set_clipboard_data(.{
+        .{ mime_type: "text/html", data: "<b>hi</b>" },
+        .{ mime_type: "text/plain", data: "hi" }
+    })
+    assert(ok)
+    assert(sdl.has_clipboard_data("text/html"))
+
+    let html_bytes = sdl.get_clipboard_data("text/html")
+    assert(isset(html_bytes) && html_bytes.length == 9)
+
+    let buf = [u8]{ 0 x 32 }
+    let read_n = sdl.get_clipboard_data_into("text/html", buf)
+    assert(isset(read_n) && read_n == 9 && buf[0] == '<' && buf[8] == '>')
+
+    // Too-small buffer returns null safely
+    let small = [u8]{ 0 x 2 }
+    assert(!isset(sdl.get_clipboard_data_into("text/html", small)))
+
+    assert(sdl.clear_clipboard_data())
+    assert(!sdl.has_clipboard_data("text/html"))
+
+    // Primary selection
+    let _ = sdl.set_primary_selection_text("primary")
+    let _ = sdl.has_primary_selection_text()
+    let _ = sdl.get_primary_selection_text()
+}
+
+test "sdl: headless dummy AudioStream and Gamepad APIs" {
+    sdl.set_hint(sdl.HINT_AUDIO_DRIVER, "dummy")
+    sdl.init(sdl.INIT_AUDIO | sdl.INIT_GAMEPAD) ! {
+        assert(false)
+        return
+    }
+    defer { sdl.quit() }
+
+    // Invalid AudioSpec rejected
+    let bad_stream: ?sdl.AudioStream = sdl.AudioStream.open_default_playback(sdl.AudioSpec{ format: sdl.AUDIO_S16, channels: 0, freq: 48000 }) !? null
+    assert(!isset(bad_stream))
+
+    let spec = sdl.AudioSpec.create(.signed16, 2, 48000)
+    let stream = sdl.AudioStream.open_default_playback(spec) ! {
+        assert(false)
+        return
+    }
+    assert(stream.is_valid && isset(stream.raw_handle()))
+
+    let pcm = [u8]{ 0 x 1024 }
+    assert(stream.put_data(pcm))
+    assert(stream.queued_bytes() >= 1024)
+    assert(stream.set_gain(0.5))
+    let g = stream.gain()
+    assert(g > 0.49 && g < 0.51)
+    assert(stream.flush())
+    assert(stream.clear())
+    assert(stream.queued_bytes() == 0)
+    assert(stream.resume())
+    assert(stream.pause())
+    stream.destroy()
+    stream.destroy()
+    assert(!stream.is_valid && !stream.put_data(pcm) && stream.queued_bytes() == -1)
+
+    // Gamepad enumeration & failure path
+    let pads = sdl.get_gamepads()
+    assert(pads.length >= 0)
+    assert(!sdl.is_gamepad(0))
+    let bad_pad: ?sdl.Gamepad = sdl.Gamepad.open(0) !? null
+    assert(!isset(bad_pad))
 }
